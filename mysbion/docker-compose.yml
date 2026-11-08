@@ -1,0 +1,29 @@
+services:
+  mysbion:
+    build: .
+    container_name: mysbion
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: ${TZ:-Europe/Stockholm}
+    volumes:
+      - ./pb_data:/pb/pb_data
+      - ./pb_hooks:/pb/pb_hooks:ro
+      - ./pb_migrations:/pb/pb_migrations:ro
+      - ./pb_public:/pb/pb_public:ro
+    # Port mot hemmanätet (valfritt – ta bort om allt ska gå via tunneln).
+    ports:
+      - "8090:8090"
+
+  # Cloudflare Tunnel: utgående anslutning, fungerar bakom CGNAT.
+  # Tunneln och dess publika adress konfigureras i Cloudflare Zero Trust
+  # (Service: http://mysbion:8090). Se README.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.7
+    container_name: mysbion-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - mysbion

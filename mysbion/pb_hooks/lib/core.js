@@ -86,6 +86,22 @@ function programJson(p) {
   }
 }
 
+// Språkläge i barnvyn: svenska visar allt utom polskt material, polska allt utom svenskt.
+// (Utan tal, engelska och övriga språk syns alltså i båda lägena.)
+function langFilter(lang) {
+  return lang === "pl" ? "language != 'sv'" : "language != 'pl'"
+}
+
+// Program som har minst en godkänd video i språkläget.
+function programsWithContent(lang) {
+  const rows = arrayOf(new DynamicModel({ program: "" }))
+  $app.db().newQuery("SELECT DISTINCT program FROM videos WHERE status = 'approved' AND " +
+    (lang === "pl" ? "language != 'sv'" : "language != 'pl'")).all(rows)
+  const set = {}
+  for (const r of rows) if (r.program) set[r.program] = true
+  return set
+}
+
 function allowedSet(child) {
   const ids = child.getStringSlice("allowed_programs") || []
   if (!ids.length) return null
@@ -133,13 +149,12 @@ function feed(child, settings, opts) {
     if (p) { progSecs[p] = (progSecs[p] || 0) + s; totalSecs += s }
   }
 
-  let filter = "status = 'approved'"
+  let filter = "status = 'approved' && " + langFilter(opts.lang)
   const params = {}
   if (opts.program) { filter += " && program = {:p}"; params.p = opts.program }
   const vids = $app.findRecordsByFilter("videos", filter, "", 0, 0, params)
 
   const seed = child.id + st.day
-  const childLang = child.getString("language") || "sv"
   const now = Date.now()
   const out = []
   for (const v of vids) {
@@ -156,9 +171,6 @@ function feed(child, settings, opts) {
     if (locked && !opts.favorites) continue // dolda i vanliga flödet, gråa under favoriter
 
     let score = U.hash(seed + v.id)
-    const vLang = v.getString("language")
-    if (vLang === childLang) score += 0.5 // barnets språk först (svenska eller polska)
-    else if (vLang === "none") score += 0.3
     if (isFav) score += 0.3
     const appr = v.getDateTime("approved_at")
     if (appr && !appr.isZero() && now - appr.unix() * 1000 < 3 * 86400000) score += 0.15
@@ -518,7 +530,7 @@ function stats(days) {
 }
 
 module.exports = {
-  childStatus, publicStatus, programMap, programJson, programAllowed, feed,
+  childStatus, publicStatus, programMap, langFilter, programsWithContent, programJson, programAllowed, feed,
   startSession, progress, toggleFavorite, addLinks, syncSource, syncAll, checkAll,
   stats, findVideo, createVideo, httpError,
 }

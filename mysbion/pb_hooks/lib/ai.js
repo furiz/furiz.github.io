@@ -45,13 +45,8 @@ function buildContext(settings) {
 
   const rejected = $app.findRecordsByFilter("videos", "status = 'rejected'", "-updated", 30, 0)
 
-  // Vilka språk barnen har i sina profiler (svenska och/eller polska).
-  const langs = {}
-  for (const c of $app.findRecordsByFilter("children", "id != ''", "", 0, 0)) langs[c.getString("language") || "sv"] = true
-  const names = { sv: "svenska", pl: "polska" }
-
   return {
-    languages: Object.keys(langs).map((l) => names[l] || l),
+    languages: ["svenska", "polska"], // barnvyn har ett svenskt och ett polskt läge
     programs: programNames,
     liked: liked.map((r) => "- " + r.title + " (" + r.channel + (r.program ? ", " + r.program : "") + ")"),
     rejected: rejected.map((r) => "- " + r.getString("title") + " (" + r.getString("channel") + ")"),

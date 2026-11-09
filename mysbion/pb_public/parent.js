@@ -340,7 +340,7 @@ async function viewReview() {
   const res = await pb.list("videos", { filter: "status='pending'", sort: "-created", expand: "source" })
   const list = h("div.list")
   const head = h("div.panel.flex",
-    h("div", h("h2", t("r.title")), h("div.muted.small", t("r.text"))),
+    h("div", h("h2", t("r.title")), h("div.muted.small", t("r.text") + " " + t("a.lang_hint"))),
     res.items.length ? h("button.btn.good.right", { onclick: async () => {
       if (!confirm(t("r.approve_all_confirm", { n: res.items.length }))) return
       for (const v of res.items) await pb.update("videos", v.id, { status: "approved" })
@@ -425,6 +425,7 @@ async function viewAdd() {
   clear(main).append(h("div.panel.stack",
     h("h2", t("a.title")),
     h("p.muted", t("a.text")),
+    h("p.muted.small", t("a.lang_hint")),
     text,
     h("div.flex",
       h("label.field", t("tab.program"), programSelect("", (v) => { program = v })),
@@ -609,7 +610,7 @@ async function viewChildren() {
 function childEditor(c) {
   const d = c ? { ...c } : {
     name: "", emoji: "🦄", color: "#ff9fce", daily_tickets: 5, daily_minutes: 45, bedtime_from: "19:00", bedtime_to: "06:30",
-    allowed_programs: [], sort: children.length + 1, language: getLang(),
+    allowed_programs: [], sort: children.length + 1,
   }
   const name = h("input", { value: d.name })
   const emoji = h("input", { value: d.emoji, maxLength: 8 })
@@ -618,7 +619,6 @@ function childEditor(c) {
   const minutes = h("input", { type: "number", min: 0, value: d.daily_minutes || 0 })
   const from = h("input", { type: "time", value: d.bedtime_from || "" })
   const to = h("input", { type: "time", value: d.bedtime_to || "" })
-  const lang = h("select", Object.keys(UI_LANGS).map((l) => h("option", { value: l, selected: l === (d.language || "sv") }, FLAGS[l] + " " + UI_LANGS[l])))
   const allowed = new Set(d.allowed_programs || [])
   const checks = h("div.checks", programs.map((p) => h("label.check",
     h("input", { type: "checkbox", checked: allowed.has(p.id), onchange: (e) => e.target.checked ? allowed.add(p.id) : allowed.delete(p.id) }),
@@ -627,7 +627,6 @@ function childEditor(c) {
     h("label.field", t("c.name"), name),
     h("label.field", t("pr.emoji"), emoji),
     h("label.field", t("pr.color"), col),
-    h("label.field", t("c.language"), lang),
     h("label.field", t("c.tickets"), tickets),
     h("label.field", t("c.minutes"), minutes),
     h("label.field", t("c.bed_from"), from),
@@ -636,7 +635,7 @@ function childEditor(c) {
     h("div.flex.wide",
       h("button.btn.primary", { onclick: async () => {
         const data = {
-          name: name.value.trim(), emoji: emoji.value.trim(), color: col.value, language: lang.value,
+          name: name.value.trim(), emoji: emoji.value.trim(), color: col.value,
           daily_tickets: +tickets.value || 0, daily_minutes: +minutes.value || 0,
           bedtime_from: from.value, bedtime_to: to.value, allowed_programs: [...allowed],
         }

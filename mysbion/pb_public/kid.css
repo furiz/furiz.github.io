@@ -328,3 +328,11 @@ body::before {
   background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.18); opacity: .6;
 }
 .langbtn.on { opacity: 1; border-color: var(--gold); background: rgba(255,201,60,.18); }
+.langs.inline { position: static; gap: 6px; }
+.langs.inline .langbtn { width: 52px; height: 52px; font-size: 28px; }
+@media (max-width: 560px) { .langs.inline .langbtn { width: 44px; height: 44px; font-size: 24px; } }
+@media (max-width: 560px) {
+  .top { gap: 8px; }
+  .top .who-btn { display: none; }
+  .top .marquee { min-width: 0; font-size: 18px; padding: 6px 10px; }
+}

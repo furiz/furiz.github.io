@@ -49,12 +49,15 @@ vilket fungerar bakom CGNAT eftersom inga portar behöver öppnas.
   Förslagen hamnar under *Granska*.
 
 **🇸🇪 / 🇵🇱 Svenska och polska**
-- Varje barn har en **språkprofil** (svenska eller polska) under *Barn*. Den styr barnvyns texter och vilka filmer som visas först,
-  så en polsk profil får polska filmer överst. Märk videor och källor med språket *Polska* när du lägger till dem.
-- **Barnvyn:** byt språk för barnet i vuxenmenyn (håll inne 🔒 → *🌍 Språk*). Före inloggningen och på ”Vem ska titta?” finns flaggknappar.
-- **Föräldravyn:** språkväljaren uppe till höger sparas i webbläsaren, så varje förälder kan ha sitt eget språk.
-- AI-förslagen tar hänsyn till barnens språk och föreslår polska klipp till polska profiler.
-- Nya texter läggs i `pb_public/i18n.js`.
+- I barnvyns sidhuvud finns flaggknapparna 🇸🇪 och 🇵🇱. Ett tryck byter **både gränssnittets språk och vilka filmer som visas**.
+  Valet gäller oavsett vilket barn som tittar och sparas på skärmen.
+  - 🇸🇪-läget visar svenska filmer och 🇵🇱-läget polska. Filmer *utan tal*, på engelska eller på andra språk syns i båda lägena.
+  - Program som saknar filmer på det valda språket döljs.
+- Som förälder anger du filmens språk när du lägger till eller godkänner en video, kanal eller spellista.
+  Nya klipp från en kanal ärver kanalens språk.
+- Föräldravyn har en egen språkväljare uppe till höger, som sparas i webbläsaren.
+- AI-förslagen fördelas mellan svenska och polska klipp.
+- Alla texter finns i `pb_public/i18n.js`.
 
 ---
 

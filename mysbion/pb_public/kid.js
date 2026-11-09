@@ -57,7 +57,7 @@ async function boot() {
   if (!dev) return renderPair()
   clear(app).append(h("div.loading", h("span", "🍿")))
   try {
-    state = await api("GET", "/api/bion/state")
+    state = await api("GET", "/api/bion/state?lang=" + getLang())
   } catch (e) {
     if (!dev) return renderPair()
     return renderError(t("k.unreachable"), e.message)
@@ -72,7 +72,6 @@ async function boot() {
 
 function selectChild(c) {
   child = c
-  setLang(c.language || deviceLang, false)
   rememberChild(c.id)
   current = ""
   renderHome()
@@ -99,7 +98,7 @@ function renderWho() {
   setLang(deviceLang, false)
   clear(app).append(
     h("div.curtain"),
-    langSwitch(renderWho),
+    langSwitch(),
     h("div.who",
       h("h1", t("k.who")),
       h("div.kids", state.children.map((c) =>
@@ -128,6 +127,7 @@ function renderHome() {
       h("div.moon", { hidden: new Date().getHours() < 17 }, "🌙"),
       h("div.spacer"),
       el.status,
+      langSwitch(true),
       h("div.who-btn", { title: child.name, style: { background: child.color || pastel(child.name) } }, child.emoji || "🙂"),
       lockButton(),
     ),
@@ -189,7 +189,7 @@ function closedScreen(st) {
 
 async function loadFeed(silent) {
   if (!child) return
-  const q = new URLSearchParams({ child: child.id })
+  const q = new URLSearchParams({ child: child.id, lang: getLang() })
   if (current === "fav") q.set("fav", "1")
   else if (current) q.set("program", current)
   try {
@@ -491,8 +491,6 @@ function showGrownMenu() {
     h("h2", t("k.menu")),
     h("div.menu",
       state && state.children.length > 1 ? h("button", { onclick: () => { m.remove(); rememberChild(null); child = null; renderWho() } }, t("k.menu_switch")) : null,
-      h("button", { onclick: () => { m.remove(); toggleLanguage() } },
-        child ? t("k.menu_lang", { name: child.name, lang: FLAGS[getLang()] + " " + UI_LANGS[getLang()] }) : t("k.menu_lang_device", { lang: FLAGS[getLang()] + " " + UI_LANGS[getLang()] })),
       h("button", { onclick: () => { location.href = "parent.html" } }, t("k.menu_parent")),
       h("button", { onclick: () => { m.remove(); boot() } }, t("k.menu_reload")),
       h("button", { onclick: () => {
@@ -523,7 +521,7 @@ async function renderPair() {
     h("div.hint", t("k.pair_hint")),
   )
   const box = h("div.modal", step1)
-  clear(app).append(h("div.curtain"), langSwitch(renderPair), h("div.modal-bg", { style: { position: "relative", minHeight: "90vh", background: "none" } }, box))
+  clear(app).append(h("div.curtain"), langSwitch(), h("div.modal-bg", { style: { position: "relative", minHeight: "90vh", background: "none" } }, box))
 
   async function login() {
     err.textContent = ""
@@ -568,27 +566,31 @@ function guessDeviceName() {
 
 // ---------------------------------------------------------------- språk ---
 
-// Flaggknappar (före inloggning och på "Vem ska titta?"): byter enhetens språk.
-function langSwitch(rerender) {
-  return h("div.langs", Object.keys(UI_LANGS).map((l) =>
+// Flaggknappar 🇸🇪 / 🇵🇱: byter språk på gränssnittet OCH vilka filmer som visas.
+// Valet sparas på enheten och gäller oavsett vilket barn som tittar.
+function langSwitch(inHeader) {
+  return h("div.langs" + (inHeader ? ".inline" : ""), Object.keys(UI_LANGS).map((l) =>
     h("button.langbtn" + (getLang() === l ? ".on" : ""), {
       "aria-label": UI_LANGS[l],
-      onclick: () => { deviceLang = l; setLang(l); rerender() },
+      "aria-pressed": getLang() === l ? "true" : "false",
+      onclick: () => switchLang(l),
     }, FLAGS[l])))
 }
 
-// Vuxenmenyn: byter språk för valt barn (sparas i profilen) eller för enheten.
-async function toggleLanguage() {
-  const next = getLang() === "pl" ? "sv" : "pl"
-  if (!child) { deviceLang = next; setLang(next); return boot() }
+async function switchLang(l) {
+  if (l === getLang()) return
+  deviceLang = l
+  setLang(l)
+  if (!dev) return renderPair()
+  if (!child) return boot()
+  // Programmen skiljer sig mellan språken – hämta om och visa allt från början.
   try {
-    await api("POST", "/api/bion/child-language", { child: child.id, language: next })
-    child.language = next
-    deviceLang = next
-    setLang(next)
-    renderHome()
-    loadFeed()
-  } catch { toast(t("k.toast_failed")) }
+    state = await api("GET", "/api/bion/state?lang=" + l)
+    child = state.children.find((c) => c.id === child.id) || child
+  } catch {}
+  current = ""
+  renderHome()
+  loadFeed()
 }
 
 // ---------------------------------------------------------------- övrigt --

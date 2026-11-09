@@ -4,7 +4,39 @@ import { t, getLang, setLang, UI_LANGS, FLAGS } from "./i18n.js"
 const DEV_KEY = "mysbion.device"
 const app = document.getElementById("app")
 
-let dev = store.get(DEV_KEY)          // { email, password, token, name }
+// Skärmens inloggning sparas på två ställen: localStorage och en långlivad cookie.
+// iPad-hemskärmsappar har ibland tömt localStorage mellan starter – då återställs
+// uppgifterna från cookien så att skärmen inte behöver kopplas om.
+const devStore = {
+  get() {
+    const v = store.get(DEV_KEY)
+    if (v && v.email) return v
+    try {
+      const m = document.cookie.match(/(?:^|;\s*)mysbion_device=([^;]+)/)
+      if (m) {
+        const c = JSON.parse(decodeURIComponent(atob(m[1])))
+        if (c && c.email) { store.set(DEV_KEY, c); return c }
+      }
+    } catch {}
+    return null
+  },
+  set(v) {
+    store.set(DEV_KEY, v)
+    try {
+      const keep = { email: v.email, password: v.password, name: v.name }
+      const secure = location.protocol === "https:" ? "; Secure" : ""
+      document.cookie = "mysbion_device=" + btoa(encodeURIComponent(JSON.stringify(keep))) +
+        "; Max-Age=315360000; Path=/; SameSite=Strict" + secure
+    } catch {}
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist() } catch {}
+  },
+  del() {
+    store.del(DEV_KEY)
+    try { document.cookie = "mysbion_device=; Max-Age=0; Path=/; SameSite=Strict" } catch {}
+  },
+}
+
+let dev = devStore.get()               // { email, password, token, name }
 let state = null                      // svar från /api/bion/state
 let child = null                      // valt barn (från state.children)
 let current = ""                      // "" = allt, "fav" = favoriter, annars program-id
@@ -20,7 +52,7 @@ async function deviceLogin() {
     body: { identity: dev.email, password: dev.password },
   })
   dev.token = r.token
-  store.set(DEV_KEY, dev)
+  devStore.set(dev)
 }
 
 async function api(method, path, body, extra = {}) {
@@ -38,7 +70,7 @@ async function api(method, path, body, extra = {}) {
 }
 
 function unpair() {
-  store.del(DEV_KEY)
+  devStore.del()
   dev = null
 }
 
@@ -546,7 +578,7 @@ async function renderPair() {
         try {
           const creds = await request("POST", "/api/bion/pair", { token: auth.token, body: { name: name.value, child: sel.value } })
           dev = { email: creds.email, password: creds.password, name: name.value }
-          store.set(DEV_KEY, dev)
+          devStore.set(dev)
           await deviceLogin()
           boot()
         } catch (e) { err2.textContent = e.message }

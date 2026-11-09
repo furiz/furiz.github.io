@@ -35,15 +35,20 @@ function oembed(id) {
       portrait: w > 0 && h > w,
     }
   }
-  if (r.status === 401 || r.status === 403) return { ok: false, gone: true, status: r.status, reason: "Inbäddning är avstängd av YouTube-kanalen" }
-  if (r.status === 400 || r.status === 404) return { ok: false, gone: true, status: r.status, reason: "Videon finns inte längre på YouTube" }
-  return { ok: false, gone: false, status: r.status, reason: "Kunde inte nå YouTube (" + (r.error || r.status) + ")" }
+  if (r.status === 401 || r.status === 403) return { ok: false, gone: true, status: r.status, code: "embed_off", reason: "Inbäddning är avstängd av YouTube-kanalen" }
+  if (r.status === 400 || r.status === 404) return { ok: false, gone: true, status: r.status, code: "not_found", reason: "Videon finns inte längre på YouTube" }
+  return { ok: false, gone: false, status: r.status, code: "unreachable", reason: "Kunde inte nå YouTube (" + (r.error || r.status) + ")" }
 }
 
 // Senaste ~15 videorna från en kanal eller spellista via RSS.
 function rss(kind, id) {
   const url = "https://www.youtube.com/feeds/videos.xml?" + (kind === "channel" ? "channel_id=" : "playlist_id=") + encodeURIComponent(id)
-  const r = get(url)
+  // YouTubes RSS svarar ibland tillfälligt 404/500 – försök några gånger.
+  let r = get(url)
+  for (let i = 0; i < 3 && r.status !== 200; i++) {
+    sleep(1500 * (i + 1))
+    r = get(url)
+  }
   if (r.status !== 200) throw new Error("RSS svarade " + (r.error || r.status))
   const xml = r.text
   const feedTitle = (xml.match(/<title>([^<]*)<\/title>/) || [])[1] || ""

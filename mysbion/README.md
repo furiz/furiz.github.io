@@ -48,6 +48,14 @@ vilket fungerar bakom CGNAT eftersom inga portar behöver öppnas.
 - Varje morgon (valfritt) söker **Claude** efter nya klipp som liknar det ni godkänt och undviker sådant ni nekat.
   Förslagen hamnar under *Granska*.
 
+**🇸🇪 / 🇵🇱 Svenska och polska**
+- Varje barn har en **språkprofil** (svenska eller polska) under *Barn*. Den styr barnvyns texter och vilka filmer som visas först,
+  så en polsk profil får polska filmer överst. Märk videor och källor med språket *Polska* när du lägger till dem.
+- **Barnvyn:** byt språk för barnet i vuxenmenyn (håll inne 🔒 → *🌍 Språk*). Före inloggningen och på ”Vem ska titta?” finns flaggknappar.
+- **Föräldravyn:** språkväljaren uppe till höger sparas i webbläsaren, så varje förälder kan ha sitt eget språk.
+- AI-förslagen tar hänsyn till barnens språk och föreslår polska klipp till polska profiler.
+- Nya texter läggs i `pb_public/i18n.js`.
+
 ---
 
 ## Installation på Proxmox

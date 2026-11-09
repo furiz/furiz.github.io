@@ -28,6 +28,7 @@ routerAdd("GET", "/api/bion/state", (e) => {
         name: c.getString("name"),
         emoji: c.getString("emoji"),
         color: c.getString("color"),
+        language: c.getString("language") || "sv",
         status: C.publicStatus(C.childStatus(c, settings)),
         programs: Object.keys(programs)
           .filter((pid) => C.programAllowed(c, pid, programs))
@@ -70,6 +71,25 @@ routerAdd("POST", "/api/bion/progress", (e) => {
   return U.handle(e, () => {
     const b = U.body(e)
     return C.progress(e.auth, U.str(b.session), b.seconds, !!b.completed, b.duration)
+  })
+}, $apis.requireAuth("devices", "users"))
+
+// Byt språk (svenska/polska) för ett barn från barnvyns vuxenmeny.
+routerAdd("POST", "/api/bion/child-language", (e) => {
+  const U = require(`${__hooks}/lib/util.js`)
+  const C = require(`${__hooks}/lib/core.js`)
+  return U.handle(e, () => {
+    const b = U.body(e)
+    const lang = U.str(b.language)
+    if (lang !== "sv" && lang !== "pl") throw C.httpError(400, "bad_language", "Okänt språk")
+    const child = $app.findRecordById("children", U.str(b.child))
+    if (e.auth.collection().name === "devices") {
+      const locked = e.auth.getString("child")
+      if (locked && locked !== child.id) throw C.httpError(403, "wrong_child", "Fel barn")
+    }
+    child.set("language", lang)
+    $app.save(child)
+    return { language: lang }
   })
 }, $apis.requireAuth("devices", "users"))
 

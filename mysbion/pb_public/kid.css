@@ -317,3 +317,14 @@ body::before {
 }
 .statusbox { display: flex; gap: 10px; align-items: center; }
 .top .spacer { min-width: 0; }
+
+/* språkval (flaggor) */
+.langs {
+  position: fixed; z-index: 70; left: max(16px, env(safe-area-inset-left)); top: calc(30px + env(safe-area-inset-top));
+  display: flex; gap: 8px;
+}
+.langbtn {
+  width: 48px; height: 48px; border-radius: 50%; font-size: 26px; display: grid; place-items: center;
+  background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.18); opacity: .6;
+}
+.langbtn.on { opacity: 1; border-color: var(--gold); background: rgba(255,201,60,.18); }

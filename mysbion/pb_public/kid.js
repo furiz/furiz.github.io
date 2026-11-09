@@ -1,4 +1,5 @@
 import { request, store, h, clear, thumb } from "./api.js"
+import { t, getLang, setLang, UI_LANGS, FLAGS } from "./i18n.js"
 
 const DEV_KEY = "mysbion.device"
 const app = document.getElementById("app")
@@ -10,6 +11,7 @@ let current = ""                      // "" = allt, "fav" = favoriter, annars pr
 let feed = null                       // { status, videos }
 let player = null                     // aktiv spelare (objekt nedan)
 let refreshTimer = null
+let deviceLang = getLang()             // språk innan ett barn valts (sparas på enheten)
 
 // ------------------------------------------------------------------ API ---
 
@@ -51,16 +53,17 @@ function rememberedChild() {
 
 async function boot() {
   clearInterval(refreshTimer)
+  setLang(deviceLang, false)
   if (!dev) return renderPair()
   clear(app).append(h("div.loading", h("span", "🍿")))
   try {
     state = await api("GET", "/api/bion/state")
   } catch (e) {
     if (!dev) return renderPair()
-    return renderError("Kan inte nå bion just nu", e.message)
+    return renderError(t("k.unreachable"), e.message)
   }
   document.title = state.title || "Mysbion"
-  if (!state.children.length) return renderError("Inga barn finns ännu", "Lägg till barn i föräldravyn.")
+  if (!state.children.length) return renderError(t("k.nokids"), t("k.nokids_text"))
   const remembered = rememberedChild()
   const pick = state.children.length === 1 ? state.children[0] : state.children.find((c) => c.id === remembered)
   if (!pick) return renderWho()
@@ -69,6 +72,7 @@ async function boot() {
 
 function selectChild(c) {
   child = c
+  setLang(c.language || deviceLang, false)
   rememberChild(c.id)
   current = ""
   renderHome()
@@ -85,17 +89,19 @@ function renderError(title, text) {
       h("div.big", "🎪"),
       h("h2", title),
       h("p", text || ""),
-      h("button.btn-big", { onclick: () => boot() }, "Försök igen"),
+      h("button.btn-big", { onclick: () => boot() }, t("k.retry")),
       lockButton({ position: "fixed", right: "18px", top: "calc(18px + env(safe-area-inset-top))" }),
     ),
   )
 }
 
 function renderWho() {
+  setLang(deviceLang, false)
   clear(app).append(
     h("div.curtain"),
+    langSwitch(renderWho),
     h("div.who",
-      h("h1", "Vem ska titta? 🍿"),
+      h("h1", t("k.who")),
       h("div.kids", state.children.map((c) =>
         h("button.kid", { style: { "--kc": c.color || pastel(c.name) }, onclick: () => selectChild(c) },
           h("div.face", c.emoji || "🙂"),
@@ -134,8 +140,8 @@ function renderHome() {
 
 function renderPrograms() {
   const items = [
-    { id: "", name: "Allt", emoji: "🎬", color: "#6c4fd8" },
-    { id: "fav", name: "Favoriter", emoji: "❤️", color: "#ff4d7d" },
+    { id: "", name: t("k.all"), emoji: "🎬", color: "#6c4fd8" },
+    { id: "fav", name: t("k.favorites"), emoji: "❤️", color: "#ff4d7d" },
     ...child.programs,
   ]
   clear(el.programs).append(...items.map((p) =>
@@ -156,12 +162,12 @@ function renderStatus(st) {
   clear(box)
   if (st.minutes_total) {
     const mins = Math.ceil((st.seconds_left || 0) / 60)
-    box.append(h("div.timeleft", "⏰ " + mins + " min"))
+    box.append(h("div.timeleft", "⏰ " + t("min", { n: mins })))
   }
   if (st.tickets_total) {
-    const t = h("div.tickets", { "aria-label": st.tickets_left + " biljetter kvar" })
-    for (let i = 0; i < st.tickets_total; i++) t.append(h("div.ticket" + (i < st.tickets_left ? "" : ".used")))
-    box.append(t)
+    const tk = h("div.tickets", { "aria-label": t("k.tickets_left", { n: st.tickets_left }) })
+    for (let i = 0; i < st.tickets_total; i++) tk.append(h("div.ticket" + (i < st.tickets_left ? "" : ".used")))
+    box.append(tk)
   }
   clear(el.closed)
   if (!st.open) el.closed.append(closedScreen(st))
@@ -169,10 +175,10 @@ function renderStatus(st) {
 
 function closedScreen(st) {
   const msg = {
-    bedtime: ["🌙", "Sov gott!", st.bedtime_to ? "Bion öppnar igen kl " + st.bedtime_to : "Bion har stängt för natten"],
-    tickets: ["🎟️", "Biljetterna är slut", "Imorgon får du nya biljetter!"],
-    minutes: ["⏰", "Bion har stängt för idag", "Imorgon öppnar den igen!"],
-  }[st.reason] || ["🎪", "Bion är stängd", ""]
+    bedtime: ["🌙", t("k.bedtime_title"), st.bedtime_to ? t("k.bedtime_at", { time: st.bedtime_to }) : t("k.bedtime_night")],
+    tickets: ["🎟️", t("k.tickets_title"), t("k.tickets_text")],
+    minutes: ["⏰", t("k.minutes_title"), t("k.minutes_text")],
+  }[st.reason] || ["🎪", t("k.closed"), ""]
   return h("div.closed",
     h("div.big", msg[0]),
     h("h2", msg[1]),
@@ -190,7 +196,7 @@ async function loadFeed(silent) {
     feed = await api("GET", "/api/bion/feed?" + q)
   } catch (e) {
     if (!dev) return renderPair()
-    if (!silent) toast("Hoppsan, försök igen")
+    if (!silent) toast(t("k.oops"))
     return
   }
   renderStatus(feed.status)
@@ -202,13 +208,13 @@ function renderGrid() {
   if (!feed.videos.length) {
     el.grid.append(h("div.empty", { style: { gridColumn: "1 / -1" } },
       h("span.big", current === "fav" ? "💛" : "🍿"),
-      current === "fav" ? "Tryck på hjärtat på en film för att spara den här" : "Inga filmer här just nu",
+      current === "fav" ? t("k.empty_fav") : t("k.empty"),
     ))
     return
   }
   feed.videos.forEach((v, i) => {
     const heart = h("button.heart" + (v.fav ? ".on" : ""), {
-      "aria-label": v.fav ? "Ta bort favorit" : "Spara som favorit",
+      "aria-label": v.fav ? t("k.fav_remove") : t("k.fav_add"),
       onclick: (ev) => { ev.stopPropagation(); toggleFav(v, heart) },
     }, v.fav ? "♥" : "♡")
     const card = h("button.card" + (v.locked ? ".locked" : ""), {
@@ -216,7 +222,7 @@ function renderGrid() {
       onclick: () => onCard(v),
     },
       h("img.thumb", { src: thumb(v.yt), alt: "", loading: i < 9 ? "eager" : "lazy" }),
-      v.locked ? h("div.badge", v.locked === "seen" ? "💤 Sett idag" : "⏳ Imorgon") : null,
+      v.locked ? h("div.badge", v.locked === "seen" ? t("k.badge_seen") : t("k.badge_fast")) : null,
       heart,
       h("div.play"),
       h("div.title", v.title),
@@ -230,12 +236,12 @@ async function toggleFav(v, btn) {
   v.fav = on
   btn.classList.toggle("on", on)
   btn.textContent = on ? "♥" : "♡"
-  try { await api("POST", "/api/bion/favorite", { child: child.id, video: v.id, on }) } catch { toast("Det gick inte") }
+  try { await api("POST", "/api/bion/favorite", { child: child.id, video: v.id, on }) } catch { toast(t("k.toast_failed")) }
 }
 
 function onCard(v) {
-  if (v.locked === "seen") return toast("Den har du redan sett idag 💤")
-  if (v.locked === "fast") return toast("Den filmen kan du se imorgon ⏳")
+  if (v.locked === "seen") return toast(t("k.toast_seen"))
+  if (v.locked === "fast") return toast(t("k.toast_fast"))
   if (feed && !feed.status.open) return
   openPlayer(v)
 }
@@ -267,11 +273,11 @@ function openPlayer(v) {
   const shield = h("div.shield",
     h("div.bar.b-top"), h("div.bar.b-bottom"), h("div.bar.b-left"), h("div.bar.b-right"))
   const cover = h("div.cover.hidden", { style: { backgroundImage: `url(${thumb(v.yt, "hq")})` } },
-    h("button.bigplay", { "aria-label": "Spela", onclick: (ev) => { ev.stopPropagation(); resume() } }))
+    h("button.bigplay", { "aria-label": t("k.play"), onclick: (ev) => { ev.stopPropagation(); resume() } }))
   const bar = h("i")
-  const pauseBtn = h("button.ctl.pause", { "aria-label": "Pausa", onclick: (ev) => { ev.stopPropagation(); P.playing ? pause() : resume() } })
+  const pauseBtn = h("button.ctl.pause", { "aria-label": t("k.pause"), onclick: (ev) => { ev.stopPropagation(); P.playing ? pause() : resume() } })
   const controls = h("div.controls",
-    h("button.ctl.home", { "aria-label": "Tillbaka", onclick: (ev) => { ev.stopPropagation(); closePlayer() } }, "🏠"),
+    h("button.ctl.home", { "aria-label": t("k.back"), onclick: (ev) => { ev.stopPropagation(); closePlayer() } }, "🏠"),
     pauseBtn,
     h("div.progress", bar),
   )
@@ -288,7 +294,7 @@ function openPlayer(v) {
       host: "https://www.youtube-nocookie.com",
       playerVars: {
         autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, modestbranding: 1,
-        playsinline: 1, iv_load_policy: 3, cc_load_policy: 0, hl: "sv", origin: location.origin,
+        playsinline: 1, iv_load_policy: 3, cc_load_policy: 0, hl: getLang(), origin: location.origin,
       },
       events: {
         onReady: () => { try { P.yt.playVideo() } catch {} },
@@ -308,8 +314,8 @@ function openPlayer(v) {
   }).catch((e) => {
     if (player !== P) return
     destroyPlayer()
-    const msg = { seen: "Den har du redan sett idag 💤", fast: "Den filmen kan du se imorgon ⏳" }[e.code]
-    toast(msg || "Bion är stängd just nu")
+    const msg = { seen: t("k.toast_seen"), fast: t("k.toast_fast") }[e.code]
+    toast(msg || t("k.toast_closed"))
     loadFeed(true)
   })
 
@@ -398,15 +404,15 @@ function showEnd(P, kind) {
     for (let i = 0; i < st.tickets_total; i++) tickets.append(h("div.ticket" + (i < left ? "" : ".used")))
   }
   const msg = {
-    done: ["🎉", "Slut!"],
-    time: ["⏰", "Nu är tiden slut för idag"],
-    broken: ["🙈", "Den filmen fungerar inte just nu"],
+    done: ["🎉", t("k.end_done")],
+    time: ["⏰", t("k.end_time")],
+    broken: ["🙈", t("k.end_broken")],
   }[kind]
   const card = h("div.endcard",
     h("div.big", msg[0]),
     h("h2", msg[1]),
     st.tickets_total ? tickets : null,
-    h("button.btn-big", { onclick: () => closePlayer() }, "Tillbaka till bion"),
+    h("button.btn-big", { onclick: () => closePlayer() }, t("k.end_back")),
   )
   P.frame.append(card)
   P.autoClose = setTimeout(() => closePlayer(), kind === "done" ? 12000 : 20000)
@@ -443,14 +449,14 @@ document.addEventListener("visibilitychange", () => {
 // --------------------------------------------------------- vuxen-spärr --
 
 function lockButton(style) {
-  const btn = h("button.lock-btn", { "aria-label": "För vuxna (håll inne)", style: style || null }, h("span.ring"), "🔒")
-  let t = null
+  const btn = h("button.lock-btn", { "aria-label": t("k.lock"), style: style || null }, h("span.ring"), "🔒")
+  let holdTimer = null
   const start = (ev) => {
     ev.preventDefault()
     btn.classList.add("holding")
-    t = setTimeout(() => { btn.classList.remove("holding"); showGate() }, 1400)
+    holdTimer = setTimeout(() => { btn.classList.remove("holding"); showGate() }, 1400)
   }
-  const stop = () => { clearTimeout(t); btn.classList.remove("holding") }
+  const stop = () => { clearTimeout(holdTimer); btn.classList.remove("holding") }
   btn.addEventListener("pointerdown", start)
   btn.addEventListener("pointerup", stop)
   btn.addEventListener("pointerleave", stop)
@@ -472,8 +478,8 @@ function showGate() {
   while (opts.size < 3) opts.add(right + (Math.floor(Math.random() * 9) - 4) || right + 5)
   const answers = [...opts].sort(() => Math.random() - 0.5)
   const m = modal(
-    h("h2", "Bara för vuxna"),
-    h("p", `Vad är ${a} + ${b}?`),
+    h("h2", t("k.gate_title")),
+    h("p", t("k.gate_q", { a, b })),
     h("div.row", answers.map((n) => h("button.answer", {
       onclick: () => { m.remove(); if (n === right) showGrownMenu() },
     }, n))),
@@ -482,15 +488,17 @@ function showGate() {
 
 function showGrownMenu() {
   const m = modal(
-    h("h2", "Vuxenmeny"),
+    h("h2", t("k.menu")),
     h("div.menu",
-      state && state.children.length > 1 ? h("button", { onclick: () => { m.remove(); rememberChild(null); child = null; renderWho() } }, "👧 Byt barn") : null,
-      h("button", { onclick: () => { location.href = "parent.html" } }, "⚙️ Föräldravy"),
-      h("button", { onclick: () => { m.remove(); boot() } }, "🔄 Ladda om"),
+      state && state.children.length > 1 ? h("button", { onclick: () => { m.remove(); rememberChild(null); child = null; renderWho() } }, t("k.menu_switch")) : null,
+      h("button", { onclick: () => { m.remove(); toggleLanguage() } },
+        child ? t("k.menu_lang", { name: child.name, lang: FLAGS[getLang()] + " " + UI_LANGS[getLang()] }) : t("k.menu_lang_device", { lang: FLAGS[getLang()] + " " + UI_LANGS[getLang()] })),
+      h("button", { onclick: () => { location.href = "parent.html" } }, t("k.menu_parent")),
+      h("button", { onclick: () => { m.remove(); boot() } }, t("k.menu_reload")),
       h("button", { onclick: () => {
-        if (confirm("Koppla bort den här skärmen? Du behöver logga in igen för att använda den.")) { unpair(); m.remove(); boot() }
-      } }, "🔌 Koppla bort skärmen"),
-      h("button.secondary", { onclick: () => m.remove() }, "Stäng"),
+        if (confirm(t("k.unpair_confirm"))) { unpair(); m.remove(); boot() }
+      } }, t("k.menu_unpair")),
+      h("button.secondary", { onclick: () => m.remove() }, t("close")),
     ),
   )
 }
@@ -498,23 +506,24 @@ function showGrownMenu() {
 // ---------------------------------------------------------- koppling ----
 
 async function renderPair() {
+  setLang(deviceLang, false)
   let setup = null
   try { setup = await request("GET", "/api/bion/setup") } catch {}
   const err = h("div.err")
   const email = h("input", { type: "email", autocomplete: "username", placeholder: "forälder@exempel.se" })
   const pass = h("input", { type: "password", autocomplete: "current-password" })
   const step1 = h("div",
-    h("h2", "Koppla den här skärmen 📺"),
-    h("p", "En förälder loggar in en gång. Sedan blir skärmen en låst barnbio som bara visar era godkända filmer."),
-    setup && setup.needed ? h("p", h("b", "Inget föräldrakonto finns ännu. "), h("a", { href: "parent.html" }, "Skapa det i föräldravyn först.")) : null,
-    h("label", "E-post"), email,
-    h("label", "Lösenord"), pass,
+    h("h2", t("k.pair_title")),
+    h("p", t("k.pair_text")),
+    setup && setup.needed ? h("p", h("b", t("k.pair_noaccount")), h("a", { href: "parent.html" }, t("k.pair_create_first"))) : null,
+    h("label", t("email")), email,
+    h("label", t("password")), pass,
     err,
-    h("button.primary", { style: { width: "100%", marginTop: "12px" }, onclick: () => login() }, "Logga in"),
-    h("div.hint", "Tips: lägg sidan på hemskärmen först (Dela → Lägg till på hemskärmen) och koppla sedan inifrån appen."),
+    h("button.primary", { style: { width: "100%", marginTop: "12px" }, onclick: () => login() }, t("login")),
+    h("div.hint", t("k.pair_hint")),
   )
   const box = h("div.modal", step1)
-  clear(app).append(h("div.curtain"), h("div.modal-bg", { style: { position: "relative", minHeight: "90vh", background: "none" } }, box))
+  clear(app).append(h("div.curtain"), langSwitch(renderPair), h("div.modal-bg", { style: { position: "relative", minHeight: "90vh", background: "none" } }, box))
 
   async function login() {
     err.textContent = ""
@@ -522,18 +531,18 @@ async function renderPair() {
     try {
       auth = await request("POST", "/api/collections/users/auth-with-password", { body: { identity: email.value.trim(), password: pass.value } })
     } catch (e) {
-      err.textContent = "Fel e-post eller lösenord"
+      err.textContent = t("bad_login")
       return
     }
     let kids = []
     try { kids = (await request("GET", "/api/collections/children/records?perPage=200&sort=sort,name", { token: auth.token })).items } catch {}
     const name = h("input", { value: guessDeviceName() })
-    const sel = h("select", h("option", { value: "" }, "Alla barn (välj vid start)"), kids.map((k) => h("option", { value: k.id }, (k.emoji || "") + " " + k.name)))
+    const sel = h("select", h("option", { value: "" }, t("k.pair_all")), kids.map((k) => h("option", { value: k.id }, (k.emoji || "") + " " + k.name)))
     const err2 = h("div.err")
     clear(box).append(
-      h("h2", "Namnge skärmen"),
-      h("label", "Namn"), name,
-      h("label", "Lås till barn"), sel,
+      h("h2", t("k.pair_name_title")),
+      h("label", t("k.pair_name")), name,
+      h("label", t("k.pair_lock")), sel,
       err2,
       h("button.primary", { style: { width: "100%", marginTop: "12px" }, onclick: async () => {
         try {
@@ -543,7 +552,7 @@ async function renderPair() {
           await deviceLogin()
           boot()
         } catch (e) { err2.textContent = e.message }
-      } }, "Klart – starta bion"),
+      } }, t("k.pair_done")),
     )
   }
 }
@@ -554,16 +563,41 @@ function guessDeviceName() {
   if (/iPhone/.test(ua)) return "iPhone"
   if (/Android/.test(ua)) return "Android"
   if (/CrKey|SMART-TV|Tizen|Web0S/.test(ua)) return "TV"
-  return "Barnskärm"
+  return t("k.device_default")
+}
+
+// ---------------------------------------------------------------- språk ---
+
+// Flaggknappar (före inloggning och på "Vem ska titta?"): byter enhetens språk.
+function langSwitch(rerender) {
+  return h("div.langs", Object.keys(UI_LANGS).map((l) =>
+    h("button.langbtn" + (getLang() === l ? ".on" : ""), {
+      "aria-label": UI_LANGS[l],
+      onclick: () => { deviceLang = l; setLang(l); rerender() },
+    }, FLAGS[l])))
+}
+
+// Vuxenmenyn: byter språk för valt barn (sparas i profilen) eller för enheten.
+async function toggleLanguage() {
+  const next = getLang() === "pl" ? "sv" : "pl"
+  if (!child) { deviceLang = next; setLang(next); return boot() }
+  try {
+    await api("POST", "/api/bion/child-language", { child: child.id, language: next })
+    child.language = next
+    deviceLang = next
+    setLang(next)
+    renderHome()
+    loadFeed()
+  } catch { toast(t("k.toast_failed")) }
 }
 
 // ---------------------------------------------------------------- övrigt --
 
 function toast(text) {
-  document.querySelectorAll(".toast").forEach((t) => t.remove())
-  const t = h("div.toast", text)
-  document.body.append(t)
-  setTimeout(() => t.remove(), 2600)
+  document.querySelectorAll(".toast").forEach((x) => x.remove())
+  const el = h("div.toast", text)
+  document.body.append(el)
+  setTimeout(() => el.remove(), 2600)
 }
 
 function pastel(s) {

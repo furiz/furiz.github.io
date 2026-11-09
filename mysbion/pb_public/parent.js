@@ -1,4 +1,5 @@
 import { request, store, h, clear, thumb } from "./api.js"
+import { t, getLang, setLang, UI_LANGS, FLAGS, jobText } from "./i18n.js"
 
 const KEY = "mysbion.parent"
 const app = document.getElementById("app")
@@ -8,11 +9,8 @@ let programs = []
 let children = []
 let pendingCount = 0
 
-const LANGS = [["sv", "Svenska"], ["none", "Utan tal"], ["en", "Engelska"], ["other", "Annat språk"]]
-const TABS = [
-  ["oversikt", "Översikt"], ["granska", "Granska"], ["lagg-till", "Lägg till"], ["videor", "Videor"],
-  ["kallor", "Kanaler & listor"], ["program", "Program"], ["barn", "Barn"], ["skarmar", "Skärmar"], ["installningar", "Inställningar"],
-]
+const VLANGS = ["sv", "pl", "none", "en", "other"]
+const TABS = ["oversikt", "granska", "lagg-till", "videor", "kallor", "program", "barn", "skarmar", "installningar"]
 
 // ------------------------------------------------------------------ API ---
 
@@ -32,15 +30,37 @@ const pb = {
   del: (col, id) => api("DELETE", `/api/collections/${col}/records/${id}`),
 }
 
+function errText(e) {
+  if (e && e.code) {
+    const k = "err." + e.code
+    const s = t(k)
+    if (s !== k) return s
+  }
+  return (e && e.message) || String(e)
+}
+
 function logout() {
   store.del(KEY)
   session = null
   renderLogin()
 }
 
+// Språkväljare (🇸🇪 / 🇵🇱) – sparas i webbläsaren.
+function langSwitch() {
+  return h("select.langsel", {
+    "aria-label": t("language"),
+    onchange: (e) => {
+      setLang(e.target.value)
+      document.title = t("p.title")
+      session ? renderShell() : renderLogin()
+    },
+  }, Object.keys(UI_LANGS).map((l) => h("option", { value: l, selected: l === getLang() }, FLAGS[l] + " " + UI_LANGS[l])))
+}
+
 // ------------------------------------------------------------- start -----
 
 async function boot() {
+  document.title = t("p.title")
   if (!session) return renderLogin()
   try {
     const r = await request("POST", "/api/collections/users/auth-refresh", { token: session.token })
@@ -68,27 +88,28 @@ async function renderLogin() {
   let setup = null
   try { setup = await request("GET", "/api/bion/setup") } catch {}
   const err = h("div.err")
+  const top = h("div.flex", { style: { justifyContent: "flex-end", paddingTop: "16px" } }, langSwitch())
   if (setup && setup.needed) {
-    const code = h("input", { placeholder: "BION_SETUP_CODE från .env" })
-    const name = h("input", { placeholder: "Ditt namn" })
+    const code = h("input", { placeholder: t("p.setup_code_ph") })
+    const name = h("input", { placeholder: t("p.your_name_ph") })
     const email = h("input", { type: "email", autocomplete: "username" })
-    const pass = h("input", { type: "password", autocomplete: "new-password", placeholder: "minst 10 tecken" })
-    clear(app).append(h("div.shell", h("div.panel.login.stack",
-      h("h1", "🍿 Välkommen till Mysbion"),
-      h("p.muted", "Skapa det första föräldrakontot. Fler föräldrar kan läggas till senare i PocketBase-admin (/_/)."),
-      !setup.enabled ? h("p.err", "BION_SETUP_CODE är inte satt i .env – sätt den och starta om containern.") : null,
-      h("label.field", "Installationskod", code),
-      h("label.field", "Namn", name),
-      h("label.field", "E-post", email),
-      h("label.field", "Lösenord", pass),
+    const pass = h("input", { type: "password", autocomplete: "new-password", placeholder: t("p.pass_ph") })
+    clear(app).append(h("div.shell", top, h("div.panel.login.stack",
+      h("h1", t("p.welcome")),
+      h("p.muted", t("p.welcome_text")),
+      !setup.enabled ? h("p.err", t("p.setup_disabled")) : null,
+      h("label.field", t("p.setup_code"), code),
+      h("label.field", t("p.your_name"), name),
+      h("label.field", t("email"), email),
+      h("label.field", t("password"), pass),
       err,
       h("button.btn.primary", { onclick: async () => {
         err.textContent = ""
         try {
           await request("POST", "/api/bion/setup", { body: { code: code.value.trim(), name: name.value, email: email.value.trim(), password: pass.value } })
           await doLogin(email.value.trim(), pass.value)
-        } catch (e) { err.textContent = e.message }
-      } }, "Skapa konto"),
+        } catch (e) { err.textContent = errText(e) }
+      } }, t("p.create_account")),
     )))
     return
   }
@@ -96,16 +117,16 @@ async function renderLogin() {
   const pass = h("input", { type: "password", autocomplete: "current-password" })
   const go = async () => {
     err.textContent = ""
-    try { await doLogin(email.value.trim(), pass.value) } catch { err.textContent = "Fel e-post eller lösenord" }
+    try { await doLogin(email.value.trim(), pass.value) } catch { err.textContent = t("bad_login") }
   }
   pass.addEventListener("keydown", (e) => { if (e.key === "Enter") go() })
-  clear(app).append(h("div.shell", h("div.panel.login.stack",
-    h("h1", "🍿 Mysbion – föräldrar"),
-    h("label.field", "E-post", email),
-    h("label.field", "Lösenord", pass),
+  clear(app).append(h("div.shell", top, h("div.panel.login.stack",
+    h("h1", t("p.login_title")),
+    h("label.field", t("email"), email),
+    h("label.field", t("password"), pass),
     err,
-    h("button.btn.primary", { onclick: go }, "Logga in"),
-    h("a.small", { href: "index.html" }, "← Till barnvyn"),
+    h("button.btn.primary", { onclick: go }, t("login")),
+    h("a.small", { href: "index.html" }, t("p.to_kidview")),
   )))
 }
 
@@ -128,12 +149,13 @@ function renderShell() {
       h("div.row1",
         h("div.logo", "🍿 Mys", h("span", "bion")),
         h("div.grow"),
-        h("a.btn", { href: "index.html" }, "Barnvyn"),
-        h("button.btn", { onclick: logout }, "Logga ut"),
+        langSwitch(),
+        h("a.btn", { href: "index.html" }, t("p.kidview")),
+        h("button.btn", { onclick: logout }, t("logout")),
       ),
-      h("nav.tabs", TABS.map(([id, label]) =>
+      h("nav.tabs", TABS.map((id) =>
         h("button.tab" + (tab === id ? ".on" : ""), { onclick: () => go(id) },
-          label, id === "granska" && pendingCount ? h("span.count", pendingCount) : null),
+          t("tab." + id), id === "granska" && pendingCount ? h("span.count", pendingCount) : null),
       )),
     ),
     main,
@@ -147,11 +169,15 @@ function go(id) {
   renderShell()
 }
 
+function updateBadge() {
+  const badge = document.querySelector(".tab .count")
+  if (badge) { badge.textContent = pendingCount; badge.hidden = !pendingCount }
+}
+
 async function refreshPending() {
   try {
     pendingCount = (await pb.list("videos", { filter: "status='pending'", perPage: 1, fields: "id" })).totalItems
-    const badge = document.querySelector(".tab .count")
-    if (badge) { badge.textContent = pendingCount; badge.hidden = !pendingCount }
+    updateBadge()
   } catch {}
 }
 
@@ -161,20 +187,20 @@ function renderTab() {
     kallor: viewSources, program: viewPrograms, barn: viewChildren, skarmar: viewDevices, installningar: viewSettings,
   }
   ;(views[tab] || viewOverview)().catch((e) => {
-    clear(main).append(h("div.panel", h("p.err", "Något gick fel: " + e.message)))
+    clear(main).append(h("div.panel", h("p.err", t("p.error", { msg: errText(e) }))))
   })
 }
 
 // ------------------------------------------------------------ hjälp ------
 
 function toast(text) {
-  document.querySelectorAll(".toast").forEach((t) => t.remove())
-  const t = h("div.toast", text)
-  document.body.append(t)
-  setTimeout(() => t.remove(), 2400)
+  document.querySelectorAll(".toast").forEach((x) => x.remove())
+  const el = h("div.toast", text)
+  document.body.append(el)
+  setTimeout(() => el.remove(), 2400)
 }
 
-function programSelect(value, onchange, emptyLabel = "– inget program –") {
+function programSelect(value, onchange, emptyLabel = t("p.no_program")) {
   return h("select", { onchange: (e) => onchange(e.target.value) },
     h("option", { value: "" }, emptyLabel),
     programs.map((p) => h("option", { value: p.id, selected: p.id === value }, (p.emoji ? p.emoji + " " : "") + p.name)))
@@ -182,19 +208,21 @@ function programSelect(value, onchange, emptyLabel = "– inget program –") {
 
 function langSelect(value, onchange) {
   return h("select", { onchange: (e) => onchange(e.target.value) },
-    LANGS.map(([v, l]) => h("option", { value: v, selected: v === (value || "sv") }, l)))
+    VLANGS.map((v) => h("option", { value: v, selected: v === (value || "sv") }, t("vlang." + v))))
 }
 
 function fmtMin(secs) {
   const m = Math.round(secs / 60)
-  if (m < 60) return m + " min"
-  return Math.floor(m / 60) + " h " + (m % 60) + " min"
+  if (m < 60) return t("min", { n: m })
+  return t("hmin", { h: Math.floor(m / 60), m: m % 60 })
 }
 
+function locale() { return getLang() === "pl" ? "pl-PL" : "sv-SE" }
+
 function fmtDate(s) {
-  if (!s) return "aldrig"
+  if (!s) return t("p.never")
   const d = new Date(s.replace(" ", "T"))
-  return d.toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" })
+  return d.toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" })
 }
 
 function color(c, i) {
@@ -206,9 +234,13 @@ function preview(wrap, ytId) {
   const existing = wrap.parentElement.querySelector("iframe")
   if (existing) { existing.remove(); return }
   wrap.parentElement.append(h("iframe", {
-    src: `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&playsinline=1`,
+    src: `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&playsinline=1&hl=${getLang()}`,
     allow: "autoplay; encrypted-media; picture-in-picture", allowfullscreen: true,
   }))
+}
+
+function ymd(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 }
 
 // ---------------------------------------------------------- översikt -----
@@ -219,16 +251,15 @@ async function viewOverview() {
   const kidColor = {}
   s.children.forEach((c, i) => { kidColor[c.id] = color(c, i) })
 
-  // Staplar per dag
   const dayList = []
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(); d.setHours(12); d.setDate(d.getDate() - i)
-    dayList.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
+    dayList.push(ymd(d))
   }
   const byDay = {}
   for (const r of s.per_day) (byDay[r.day] = byDay[r.day] || []).push(r)
   const maxSecs = Math.max(600, ...dayList.map((d) => (byDay[d] || []).reduce((a, r) => a + r.secs, 0)))
-  const chart = h("div.chart", { role: "img", "aria-label": "Tittade minuter per dag" }, dayList.map((d) => {
+  const chart = h("div.chart", { role: "img", "aria-label": t("o.chart_aria") }, dayList.map((d) => {
     const rows = byDay[d] || []
     const tot = rows.reduce((a, r) => a + r.secs, 0)
     return h("div.col", { title: d + ": " + fmtMin(tot) },
@@ -241,45 +272,45 @@ async function viewOverview() {
   const totalWeek = s.per_day.filter((r) => r.day >= dayList[days - 7]).reduce((a, r) => a + r.secs, 0)
   const progMax = Math.max(1, ...s.per_program.map((p) => p.secs))
   const j = s.jobs || {}
+  const why = { bedtime: t("o.why_bedtime"), tickets: t("o.why_tickets"), minutes: t("o.why_minutes") }
 
   clear(main).append(
     h("div.kpis", s.children.map((c, i) => {
-      const t = c.today
+      const td = c.today
       return h("div.kpi",
         h("div.face", { style: { background: color(c, i) } }, c.emoji || "🙂"),
         h("div",
-          h("div", h("b", c.name), " idag"),
-          h("div.big", t.minutes_used + " min"),
+          h("div", h("b", c.name), t("o.today")),
+          h("div.big", t("min", { n: td.minutes_used })),
           h("div.small.muted",
-            t.tickets_total ? `${t.tickets_used}/${t.tickets_total} biljetter` : `${t.tickets_used} filmer`,
-            t.minutes_total ? ` · max ${t.minutes_total} min` : "",
-            t.open ? "" : " · stängt (" + ({ bedtime: "läggdags", tickets: "biljetter slut", minutes: "tiden slut" }[t.reason] || t.reason) + ")"),
+            td.tickets_total ? t("o.tickets_of", { used: td.tickets_used, total: td.tickets_total }) : t("o.films", { n: td.tickets_used }),
+            td.minutes_total ? t("o.max", { n: td.minutes_total }) : "",
+            td.open ? "" : t("o.closed", { why: why[td.reason] || td.reason })),
         ),
       )
-    }), h("div.kpi", h("div.face", { style: { background: "var(--gold)" } }, "📅"), h("div", h("div", "Senaste 7 dagarna"), h("div.big", fmtMin(totalWeek)), h("div.small.muted", "alla barn")))),
+    }), h("div.kpi", h("div.face", { style: { background: "var(--gold)" } }, "📅"), h("div", h("div", t("o.week")), h("div.big", fmtMin(totalWeek)), h("div.small.muted", t("o.all_kids"))))),
     h("div.panel",
-      h("div.flex", h("h2", "Tittat per dag"), h("span.muted.small.right", "minuter, senaste " + days + " dagarna")),
+      h("div.flex", h("h2", t("o.per_day")), h("span.muted.small.right", t("o.per_day_hint", { n: days }))),
       chart,
       h("div.legend", s.children.map((c) => h("span", h("i", { style: { background: kidColor[c.id] } }), c.name))),
     ),
     h("div.cols",
-      h("div.panel", h("h3", "Per program"),
+      h("div.panel", h("h3", t("o.per_program")),
         s.per_program.length ? h("div.stack", s.per_program.map((p) => h("div.hbar",
-          h("span.name", p.name), h("span.track", h("i", { style: { width: (p.secs / progMax * 100) + "%" } })), h("span.small.muted", fmtMin(p.secs))))) : h("p.muted", "Inget tittat ännu.")),
-      h("div.panel", h("h3", "Mest sedda"),
-        s.top.length ? s.top.map((t) => h("div.row-compact", h("img", { src: thumb(t.yt_id), alt: "" }), h("div.t", h("div", t.title), h("div.small.muted", `${t.cnt} gånger · ${fmtMin(t.secs)}`)))) : h("p.muted", "Inget tittat ännu.")),
+          h("span.name", p.program ? p.name : t("nochild")), h("span.track", h("i", { style: { width: (p.secs / progMax * 100) + "%" } })), h("span.small.muted", fmtMin(p.secs))))) : h("p.muted", t("o.nothing"))),
+      h("div.panel", h("h3", t("o.top")),
+        s.top.length ? s.top.map((x) => h("div.row-compact", h("img", { src: thumb(x.yt_id), alt: "" }), h("div.t", h("div", x.title), h("div.small.muted", `${t("o.times", { n: x.cnt })} · ${fmtMin(x.secs)}`)))) : h("p.muted", t("o.nothing"))),
     ),
     h("div.cols",
-      h("div.panel", h("h3", "Senast"),
+      h("div.panel", h("h3", t("o.recent")),
         s.recent.length ? s.recent.slice(0, 15).map((r) => h("div.row-compact",
           h("img", { src: thumb(r.yt_id), alt: "" }),
-          h("div.t", h("div", r.title), h("div.small.muted", `${r.child} · ${fmtDate(r.created)} · ${fmtMin(r.secs)}${r.completed ? " · hela" : ""}${r.device ? " · " + r.device : ""}`)))) : h("p.muted", "Inget tittat ännu.")),
-      h("div.panel.stack", h("h3", "Automatik"),
-        h("div.small",
-          h("div", h("b", `${s.counts.approved}`), " godkända · ", h("b", `${s.counts.pending}`), " väntar · ", `${s.counts.rejected} nekade · ${s.counts.removed} borttagna från YouTube`)),
-        jobRow("ai", "🤖 AI-förslag", j.ai_last_run, j.ai_last_status, !j.ai_configured ? "ANTHROPIC_API_KEY saknas" : (!j.ai_enabled ? "avstängt i inställningar (körs ändå manuellt)" : "")),
-        jobRow("sync", "📺 Nya klipp från kanaler/listor", j.sync_last_run, j.sync_last_status),
-        jobRow("check", "🧹 Ta bort försvunna klipp", j.check_last_run, j.check_last_status),
+          h("div.t", h("div", r.title), h("div.small.muted", `${r.child} · ${fmtDate(r.created)} · ${fmtMin(r.secs)}${r.completed ? t("o.whole") : ""}${r.device ? " · " + r.device : ""}`)))) : h("p.muted", t("o.nothing"))),
+      h("div.panel.stack", h("h3", t("o.auto")),
+        h("div.small", t("o.counts", { a: s.counts.approved, p: s.counts.pending, r: s.counts.rejected, x: s.counts.removed })),
+        jobRow("ai", t("o.job_ai"), j.ai_last_run, j.ai_last_status, !j.ai_configured ? t("o.ai_nokey") : (!j.ai_enabled ? t("o.ai_off_note") : "")),
+        jobRow("sync", t("o.job_sync"), j.sync_last_run, j.sync_last_status),
+        jobRow("check", t("o.job_check"), j.check_last_run, j.check_last_status),
       ),
     ),
   )
@@ -288,16 +319,17 @@ async function viewOverview() {
 function jobRow(name, label, last, status, note) {
   const btn = h("button.btn", { onclick: async () => {
     btn.disabled = true
-    btn.textContent = "Kör…"
+    btn.textContent = t("o.running")
     try {
       const r = await api("POST", "/api/bion/jobs/" + name)
-      toast(r.status)
+      toast(jobText(r.status))
       await refreshPending()
       renderTab()
-    } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = "Kör nu" }
-  } }, "Kör nu")
+    } catch (e) { toast(errText(e)); btn.disabled = false; btn.textContent = t("o.run") }
+  } }, t("o.run"))
+  const st = jobText(status)
   return h("div.row-compact",
-    h("div.t", h("div", h("b", label)), h("div.small.muted.wrap", "Senast: " + fmtDate(last) + (status ? " – " + status : "")), note ? h("div.small.muted.wrap", note) : null),
+    h("div.t", h("div", h("b", label)), h("div.small.muted.wrap", t("o.last", { when: fmtDate(last) }) + (st ? " – " + st : "")), note ? h("div.small.muted.wrap", note) : null),
     btn,
   )
 }
@@ -308,18 +340,18 @@ async function viewReview() {
   const res = await pb.list("videos", { filter: "status='pending'", sort: "-created", expand: "source" })
   const list = h("div.list")
   const head = h("div.panel.flex",
-    h("div", h("h2", "Att granska"), h("div.muted.small", "Inget visas för barnen förrän du godkänt det. Tryck på bilden för att förhandsgranska.")),
+    h("div", h("h2", t("r.title")), h("div.muted.small", t("r.text"))),
     res.items.length ? h("button.btn.good.right", { onclick: async () => {
-      if (!confirm(`Godkänna alla ${res.items.length}?`)) return
+      if (!confirm(t("r.approve_all_confirm", { n: res.items.length }))) return
       for (const v of res.items) await pb.update("videos", v.id, { status: "approved" })
-      toast("Alla godkända")
+      toast(t("r.all_approved"))
       await refreshPending()
       renderTab()
-    } }, "Godkänn alla") : null,
+    } }, t("r.approve_all")) : null,
   )
   clear(main).append(head, list)
   if (!res.items.length) {
-    list.append(h("div.panel.empty", "🎉 Inget väntar på granskning."))
+    list.append(h("div.panel.empty", t("r.empty")))
     return
   }
   for (const v of res.items) list.append(reviewItem(v))
@@ -328,17 +360,21 @@ async function viewReview() {
 function reviewItem(v) {
   const data = { program: v.program, language: v.language || "sv" }
   const wrap = h("div.thumbwrap", h("img.thumb", { src: thumb(v.yt_id), alt: "", onclick: () => preview(wrap, v.yt_id) }))
-  const origin = { ai: h("span.badge.ai", "🤖 AI-förslag"), source: h("span.badge", "📺 " + (v.expand && v.expand.source ? v.expand.source.title : "Kanal/lista")), manual: h("span.badge", "Manuell") }[v.origin] || null
+  const origin = {
+    ai: h("span.badge.ai", t("r.ai")),
+    source: h("span.badge", "📺 " + (v.expand && v.expand.source ? v.expand.source.title : t("r.source"))),
+    manual: h("span.badge", t("r.manual")),
+  }[v.origin] || null
   const item = h("div.item",
     wrap,
     h("div.stack",
-      h("div", h("div.title", v.title || v.yt_id), h("div.meta", v.channel, " · ", origin)),
+      h("div", h("div.title", v.title || v.yt_id), h("div.meta", v.channel, " · ", h("span.badge", t("vlang." + (v.language || "sv"))), " ", origin)),
       v.ai_reason ? h("div.reason", v.ai_reason) : null,
       h("div.actions",
         programSelect(v.program, (val) => { data.program = val }),
         langSelect(v.language, (val) => { data.language = val }),
-        h("button.btn.good", { onclick: () => decide("approved") }, "✓ Godkänn"),
-        h("button.btn.bad", { onclick: () => decide("rejected") }, "✗ Neka"),
+        h("button.btn.good", { onclick: () => decide("approved") }, t("r.approve")),
+        h("button.btn.bad", { onclick: () => decide("rejected") }, t("r.reject")),
       ),
     ),
   )
@@ -347,44 +383,53 @@ function reviewItem(v) {
       await pb.update("videos", v.id, { ...data, status })
       item.remove()
       pendingCount = Math.max(0, pendingCount - 1)
-      const badge = document.querySelector(".tab .count")
-      if (badge) { badge.textContent = pendingCount; badge.hidden = !pendingCount }
-      toast(status === "approved" ? "Godkänd ✓" : "Nekad – AI:n undviker liknande")
-    } catch (e) { toast(e.message) }
+      updateBadge()
+      toast(status === "approved" ? t("r.approved") : t("r.rejected"))
+    } catch (e) { toast(errText(e)) }
   }
   return item
 }
 
 // ----------------------------------------------------------- lägg till ---
 
+function addResultText(x) {
+  if (x.code) {
+    let s
+    if (x.code === "source_added" || x.code === "source_exists") s = t("a." + x.code, { n: x.n }) + (x.auto ? t("a.auto_yes") : t("a.auto_no"))
+    else s = t("a." + x.code)
+    if (s !== "a." + x.code) return s
+  }
+  return x.message || ""
+}
+
 async function viewAdd() {
-  const text = h("textarea", { placeholder: "Klistra in en eller flera YouTube-länkar, en per rad.\n\nEnskild video: https://youtu.be/…\nSpellista: https://www.youtube.com/playlist?list=…\nHel kanal: https://www.youtube.com/@kanalnamn" })
-  let program = "", language = "sv"
+  const text = h("textarea", { placeholder: t("a.placeholder") })
+  let program = "", language = getLang() === "pl" ? "pl" : "sv"
   const auto = h("input", { type: "checkbox", checked: true })
   const results = h("div.results")
   const btn = h("button.btn.primary", { onclick: async () => {
     if (!text.value.trim()) return
     btn.disabled = true
-    btn.textContent = "Hämtar…"
+    btn.textContent = t("a.fetching")
     clear(results)
     try {
       const r = await api("POST", "/api/bion/add", { text: text.value, program, language, auto_approve: auto.checked })
-      for (const x of r.results) results.append(h("div." + (x.ok ? "ok" : "no"), h("b", x.title || x.input), " – ", x.message))
+      for (const x of r.results) results.append(h("div." + (x.ok ? "ok" : "no"), h("b", x.title || x.input), " – ", addResultText(x)))
       if (r.results.every((x) => x.ok)) text.value = ""
       await refreshPending()
-    } catch (e) { results.append(h("div.no", e.message)) }
+    } catch (e) { results.append(h("div.no", errText(e))) }
     btn.disabled = false
-    btn.textContent = "Lägg till"
-  } }, "Lägg till")
+    btn.textContent = t("a.add")
+  } }, t("a.add"))
 
   clear(main).append(h("div.panel.stack",
-    h("h2", "Lägg till filmer"),
-    h("p.muted", "Videor du klistrar in blir godkända direkt. Kanaler och spellistor blir ”källor”: nya klipp hämtas automatiskt var 6:e timme (Shorts hoppas över)."),
+    h("h2", t("a.title")),
+    h("p.muted", t("a.text")),
     text,
     h("div.flex",
-      h("label.field", "Program", programSelect("", (v) => { program = v }))
-      , h("label.field", "Språk", langSelect("sv", (v) => { language = v })),
-      h("label.check", auto, "Godkänn nya klipp från kanaler/listor automatiskt"),
+      h("label.field", t("tab.program"), programSelect("", (v) => { program = v })),
+      h("label.field", t("language"), langSelect(language, (v) => { language = v })),
+      h("label.check", auto, t("a.auto")),
     ),
     h("div", btn),
     results,
@@ -396,18 +441,18 @@ async function viewAdd() {
 async function viewVideos() {
   let status = "approved", program = "", q = "", page = 1
   const list = h("div.stack")
-  const more = h("button.btn", { onclick: () => { page++; load(false) } }, "Visa fler")
+  const more = h("button.btn", { onclick: () => { page++; load(false) } }, t("v.more"))
   const count = h("span.muted.small")
-  const search = h("input", { type: "search", placeholder: "Sök titel eller kanal" })
+  const search = h("input", { type: "search", placeholder: t("v.search_ph") })
   let deb
   search.addEventListener("input", () => { clearTimeout(deb); deb = setTimeout(() => { q = search.value.trim(); page = 1; load(true) }, 300) })
 
   clear(main).append(
     h("div.panel.flex",
-      h("label.field", "Status", h("select", { onchange: (e) => { status = e.target.value; page = 1; load(true) } },
-        [["approved", "Godkända"], ["pending", "Väntar"], ["rejected", "Nekade"], ["removed", "Borta från YouTube"], ["", "Alla"]].map(([v, l]) => h("option", { value: v }, l)))),
-      h("label.field", "Program", programSelect("", (v) => { program = v; page = 1; load(true) }, "Alla program")),
-      h("label.field", "Sök", search),
+      h("label.field", t("v.status"), h("select", { onchange: (e) => { status = e.target.value; page = 1; load(true) } },
+        [["approved", "v.approved"], ["pending", "v.pending"], ["rejected", "v.rejected"], ["removed", "v.removed"], ["", "v.all"]].map(([v, l]) => h("option", { value: v }, t(l))))),
+      h("label.field", t("tab.program"), programSelect("", (v) => { program = v; page = 1; load(true) }, t("p.all_programs"))),
+      h("label.field", t("v.search"), search),
       count,
     ),
     h("div.panel", list, h("div", { style: { marginTop: "10px" } }, more)),
@@ -420,27 +465,28 @@ async function viewVideos() {
     if (q) f.push(`(title~${JSON.stringify(q)} || channel~${JSON.stringify(q)})`)
     const r = await pb.list("videos", { filter: f.join(" && "), sort: "-created", perPage: 60, page })
     if (reset) clear(list)
-    count.textContent = r.totalItems + " st"
+    count.textContent = t("v.count", { n: r.totalItems })
     more.hidden = page >= r.totalPages
-    if (!r.items.length && reset) list.append(h("div.empty", "Inga videor här."))
+    if (!r.items.length && reset) list.append(h("div.empty", t("v.empty")))
     for (const v of r.items) list.append(videoRow(v))
   }
   await load(true)
 }
 
 function videoRow(v) {
-  const save = async (data) => { try { await pb.update("videos", v.id, data); toast("Sparat") } catch (e) { toast(e.message) } }
+  const save = async (data) => { try { await pb.update("videos", v.id, data); toast(t("saved")) } catch (e) { toast(errText(e)) } }
+  const reason = v.removed_reason ? (t("a." + v.removed_reason) !== "a." + v.removed_reason ? t("a." + v.removed_reason) : v.removed_reason) : ""
   const row = h("div.row-compact",
     h("img", { src: thumb(v.yt_id), alt: "", style: { cursor: "pointer" }, onclick: () => window.open("https://www.youtube.com/watch?v=" + v.yt_id, "_blank") }),
     h("div.t",
       h("div", h("b", v.title || v.yt_id)),
-      h("div.small.muted", v.channel, v.duration ? " · " + Math.round(v.duration / 60) + " min" : "", v.removed_reason ? " · " + v.removed_reason : ""),
+      h("div.small.muted", v.channel, v.duration ? " · " + t("min", { n: Math.round(v.duration / 60) }) : "", reason ? " · " + reason : ""),
       h("div.flex", { style: { marginTop: "6px" } },
         programSelect(v.program, (val) => save({ program: val })),
         langSelect(v.language, (val) => save({ language: val })),
         h("select", { onchange: (e) => save({ status: e.target.value }) },
-          [["approved", "Godkänd"], ["pending", "Väntar"], ["rejected", "Nekad"], ["removed", "Borttagen"]].map(([s, l]) => h("option", { value: s, selected: s === v.status }, l))),
-        h("button.btn.bad", { onclick: async () => { if (confirm("Radera helt? (Tittarhistoriken för klippet försvinner också)")) { await pb.del("videos", v.id); row.remove() } } }, "Radera"),
+          ["approved", "pending", "rejected", "removed"].map((s) => h("option", { value: s, selected: s === v.status }, t("v.s_" + s)))),
+        h("button.btn.bad", { onclick: async () => { if (confirm(t("v.delete_confirm"))) { await pb.del("videos", v.id); row.remove() } } }, t("v.delete")),
       ),
     ),
   )
@@ -452,35 +498,35 @@ function videoRow(v) {
 async function viewSources() {
   const r = await pb.list("sources", { sort: "-created" })
   clear(main).append(h("div.panel.stack",
-    h("h2", "Kanaler & spellistor"),
-    h("p.muted", "Lägg till nya under ”Lägg till”. Nya klipp hämtas automatiskt var 6:e timme."),
-    r.items.length ? r.items.map(sourceRow) : h("div.empty", "Inga källor ännu."),
+    h("h2", t("s.title")),
+    h("p.muted", t("s.text")),
+    r.items.length ? r.items.map(sourceRow) : h("div.empty", t("s.empty")),
   ))
 }
 
 function sourceRow(s) {
-  const save = async (data) => { try { await pb.update("sources", s.id, data); toast("Sparat") } catch (e) { toast(e.message) } }
+  const save = async (data) => { try { await pb.update("sources", s.id, data); toast(t("saved")) } catch (e) { toast(errText(e)) } }
   const auto = h("input", { type: "checkbox", checked: s.auto_approve, onchange: (e) => save({ auto_approve: e.target.checked }) })
   const active = h("input", { type: "checkbox", checked: s.active, onchange: (e) => save({ active: e.target.checked }) })
   const syncBtn = h("button.btn", { onclick: async () => {
     syncBtn.disabled = true
-    try { const x = await api("POST", `/api/bion/sources/${s.id}/sync`); toast(`${x.added} nya klipp`); refreshPending() } catch (e) { toast(e.message) }
+    try { const x = await api("POST", `/api/bion/sources/${s.id}/sync`); toast(t("s.fetched", { n: x.added })); refreshPending() } catch (e) { toast(errText(e)) }
     syncBtn.disabled = false
-  } }, "Hämta nu")
+  } }, t("s.fetch"))
   const row = h("div.editor",
     h("div.wide",
       h("b", (s.kind === "channel" ? "📺 " : "📃 ") + (s.title || s.yt_id)), " ",
-      h("a.small", { href: s.url, target: "_blank", rel: "noopener" }, "öppna på YouTube"),
-      h("div.small.muted", "Senast hämtad: " + fmtDate(s.last_synced), s.last_error ? h("span.badge.bad", " fel: " + s.last_error) : null),
+      h("a.small", { href: s.url, target: "_blank", rel: "noopener" }, t("s.open")),
+      h("div.small.muted", t("s.last", { when: fmtDate(s.last_synced) }), s.last_error ? h("span.badge.bad", t("s.error", { msg: s.last_error })) : null),
     ),
-    h("label.field", "Program", programSelect(s.program, (v) => save({ program: v }))),
-    h("label.field", "Språk", langSelect(s.language, (v) => save({ language: v }))),
-    h("label.check", auto, "Godkänn automatiskt"),
-    h("label.check", active, "Aktiv"),
+    h("label.field", t("tab.program"), programSelect(s.program, (v) => save({ program: v }))),
+    h("label.field", t("language"), langSelect(s.language, (v) => save({ language: v }))),
+    h("label.check", auto, t("s.auto")),
+    h("label.check", active, t("s.active")),
     h("div.flex", syncBtn, h("button.btn.bad", { onclick: async () => {
-      if (!confirm("Ta bort källan? Redan tillagda videor ligger kvar.")) return
+      if (!confirm(t("s.delete_confirm"))) return
       await pb.del("sources", s.id); row.remove()
-    } }, "Ta bort")),
+    } }, t("delete"))),
   )
   return row
 }
@@ -491,36 +537,36 @@ async function viewPrograms() {
   await loadRefs()
   const list = h("div.stack", programs.map((p) => programEditor(p)))
   clear(main).append(h("div.panel.stack",
-    h("div.flex", h("h2", "Program"), h("button.btn.primary.right", { onclick: () => list.prepend(programEditor(null)) }, "+ Nytt program")),
-    h("p.muted", "Program blir knapparna högst upp i barnvyn. Markera ”snabbt program” för t.ex. PAW Patrol – då får barnet bara se ett per dag (ändras under Inställningar)."),
+    h("div.flex", h("h2", t("pr.title")), h("button.btn.primary.right", { onclick: () => list.prepend(programEditor(null)) }, t("pr.new"))),
+    h("p.muted", t("pr.text")),
     list,
-    programs.length ? null : h("div.empty", "Inga program ännu – skapa t.ex. Babblarna, Bamse, Pino."),
+    programs.length ? null : h("div.empty", t("pr.empty")),
   ))
 }
 
 function programEditor(p) {
   const d = p ? { ...p } : { name: "", emoji: "📺", color: "#6c63ff", is_fast: false, hidden: false, sort: programs.length + 1 }
-  const name = h("input", { value: d.name, placeholder: "Namn" })
-  const emoji = h("input", { value: d.emoji, maxLength: 8, style: { width: "70px" } })
+  const name = h("input", { value: d.name })
+  const emoji = h("input", { value: d.emoji, maxLength: 8 })
   const col = h("input", { type: "color", value: d.color || "#6c63ff" })
   const fast = h("input", { type: "checkbox", checked: d.is_fast })
   const hidden = h("input", { type: "checkbox", checked: d.hidden })
-  const sort = h("input", { type: "number", value: d.sort || 0, style: { width: "80px" } })
+  const sort = h("input", { type: "number", value: d.sort || 0 })
   const file = h("input", { type: "file", accept: "image/*" })
   const img = h("div.pimg", { style: { background: d.color || "#6c63ff" } },
     p && p.image ? h("img", { src: `/api/files/programs/${p.id}/${p.image}?thumb=320x200`, alt: "" }) : d.emoji)
   const box = h("div.editor",
     img,
-    h("label.field", "Namn", name),
-    h("label.field", "Emoji", emoji),
-    h("label.field", "Färg", col),
-    h("label.field", "Ordning", sort),
-    h("label.field", "Egen bild", file),
-    h("label.check", fast, "Snabbt program"),
-    h("label.check", hidden, "Dölj"),
+    h("label.field", t("pr.name"), name),
+    h("label.field", t("pr.emoji"), emoji),
+    h("label.field", t("pr.color"), col),
+    h("label.field", t("pr.sort"), sort),
+    h("label.field", t("pr.image"), file),
+    h("label.check", fast, t("pr.fast")),
+    h("label.check", hidden, t("pr.hidden")),
     h("div.flex",
-      h("button.btn.primary", { onclick: save }, p ? "Spara" : "Skapa"),
-      p ? h("button.btn.bad", { onclick: del }, "Ta bort") : null,
+      h("button.btn.primary", { onclick: save }, p ? t("save") : t("create")),
+      p ? h("button.btn.bad", { onclick: del }, t("delete")) : null,
     ),
   )
   async function save() {
@@ -535,12 +581,12 @@ function programEditor(p) {
     try {
       if (p) await pb.update("programs", p.id, null, fd)
       else await api("POST", "/api/collections/programs/records", undefined, fd)
-      toast("Sparat")
+      toast(t("saved"))
       viewPrograms()
-    } catch (e) { toast(e.message) }
+    } catch (e) { toast(errText(e)) }
   }
   async function del() {
-    if (!confirm(`Ta bort ${p.name}? Videorna blir kvar men utan program.`)) return
+    if (!confirm(t("pr.delete_confirm", { name: p.name }))) return
     await pb.del("programs", p.id)
     viewPrograms()
   }
@@ -553,54 +599,59 @@ async function viewChildren() {
   await loadRefs()
   const list = h("div.stack", children.map((c) => childEditor(c)))
   clear(main).append(h("div.panel.stack",
-    h("div.flex", h("h2", "Barn"), h("button.btn.primary.right", { onclick: () => list.prepend(childEditor(null)) }, "+ Lägg till barn")),
-    h("p.muted", "0 betyder obegränsat. En biljett dras när en film setts i minst 20 sekunder. Gränserna gäller alla skärmar tillsammans."),
+    h("div.flex", h("h2", t("c.title")), h("button.btn.primary.right", { onclick: () => list.prepend(childEditor(null)) }, t("c.new"))),
+    h("p.muted", t("c.text")),
     list,
-    children.length ? null : h("div.empty", "Lägg till ditt första barn."),
+    children.length ? null : h("div.empty", t("c.empty")),
   ))
 }
 
 function childEditor(c) {
-  const d = c ? { ...c } : { name: "", emoji: "🦄", color: "#ff9fce", daily_tickets: 5, daily_minutes: 45, bedtime_from: "19:00", bedtime_to: "06:30", allowed_programs: [], sort: children.length + 1 }
+  const d = c ? { ...c } : {
+    name: "", emoji: "🦄", color: "#ff9fce", daily_tickets: 5, daily_minutes: 45, bedtime_from: "19:00", bedtime_to: "06:30",
+    allowed_programs: [], sort: children.length + 1, language: getLang(),
+  }
   const name = h("input", { value: d.name })
-  const emoji = h("input", { value: d.emoji, maxLength: 8, style: { width: "70px" } })
+  const emoji = h("input", { value: d.emoji, maxLength: 8 })
   const col = h("input", { type: "color", value: d.color || "#ff9fce" })
-  const tickets = h("input", { type: "number", min: 0, value: d.daily_tickets || 0, style: { width: "90px" } })
-  const minutes = h("input", { type: "number", min: 0, value: d.daily_minutes || 0, style: { width: "90px" } })
+  const tickets = h("input", { type: "number", min: 0, value: d.daily_tickets || 0 })
+  const minutes = h("input", { type: "number", min: 0, value: d.daily_minutes || 0 })
   const from = h("input", { type: "time", value: d.bedtime_from || "" })
   const to = h("input", { type: "time", value: d.bedtime_to || "" })
+  const lang = h("select", Object.keys(UI_LANGS).map((l) => h("option", { value: l, selected: l === (d.language || "sv") }, FLAGS[l] + " " + UI_LANGS[l])))
   const allowed = new Set(d.allowed_programs || [])
   const checks = h("div.checks", programs.map((p) => h("label.check",
     h("input", { type: "checkbox", checked: allowed.has(p.id), onchange: (e) => e.target.checked ? allowed.add(p.id) : allowed.delete(p.id) }),
     (p.emoji || "") + " " + p.name)))
   return h("div.editor",
-    h("label.field", "Namn", name),
-    h("label.field", "Emoji", emoji),
-    h("label.field", "Färg", col),
-    h("label.field", "Biljetter/dag", tickets),
-    h("label.field", "Minuter/dag", minutes),
-    h("label.field", "Läggdags från", from),
-    h("label.field", "Bion öppnar", to),
-    h("div.wide", h("div.small.muted", "Tillåtna program (inget ikryssat = alla):"), checks),
+    h("label.field", t("c.name"), name),
+    h("label.field", t("pr.emoji"), emoji),
+    h("label.field", t("pr.color"), col),
+    h("label.field", t("c.language"), lang),
+    h("label.field", t("c.tickets"), tickets),
+    h("label.field", t("c.minutes"), minutes),
+    h("label.field", t("c.bed_from"), from),
+    h("label.field", t("c.bed_to"), to),
+    h("div.wide", h("div.small.muted", t("c.allowed")), checks),
     h("div.flex.wide",
       h("button.btn.primary", { onclick: async () => {
         const data = {
-          name: name.value.trim(), emoji: emoji.value.trim(), color: col.value,
+          name: name.value.trim(), emoji: emoji.value.trim(), color: col.value, language: lang.value,
           daily_tickets: +tickets.value || 0, daily_minutes: +minutes.value || 0,
           bedtime_from: from.value, bedtime_to: to.value, allowed_programs: [...allowed],
         }
         try {
           if (c) await pb.update("children", c.id, data)
           else await pb.create("children", { ...data, sort: d.sort })
-          toast("Sparat")
+          toast(t("saved"))
           viewChildren()
-        } catch (e) { toast(e.message) }
-      } }, c ? "Spara" : "Skapa"),
+        } catch (e) { toast(errText(e)) }
+      } }, c ? t("save") : t("create")),
       c ? h("button.btn.bad", { onclick: async () => {
-        if (!confirm(`Ta bort ${c.name} och all tittarhistorik?`)) return
+        if (!confirm(t("c.delete_confirm", { name: c.name }))) return
         await pb.del("children", c.id)
         viewChildren()
-      } }, "Ta bort") : null,
+      } }, t("delete")) : null,
     ),
   )
 }
@@ -611,25 +662,25 @@ async function viewDevices() {
   await loadRefs()
   const r = await pb.list("devices", { sort: "-last_seen" })
   clear(main).append(h("div.panel.stack",
-    h("h2", "Barnskärmar"),
-    h("p.muted", "Koppla en ny skärm genom att öppna barnvyn på den och logga in som förälder en gång. Tar du bort en skärm här loggas den ut direkt."),
-    h("div", h("a.btn", { href: "index.html" }, "Öppna barnvyn")),
+    h("h2", t("d.title")),
+    h("p.muted", t("d.text")),
+    h("div", h("a.btn", { href: "index.html" }, t("d.open"))),
     r.items.length ? r.items.map((d) => {
       const name = h("input", { value: d.name })
       let childId = d.child
       const sel = h("select", { onchange: (e) => { childId = e.target.value } },
-        h("option", { value: "" }, "Alla barn"), children.map((c) => h("option", { value: c.id, selected: c.id === d.child }, (c.emoji || "") + " " + c.name)))
+        h("option", { value: "" }, t("d.all")), children.map((c) => h("option", { value: c.id, selected: c.id === d.child }, (c.emoji || "") + " " + c.name)))
       const row = h("div.editor",
-        h("label.field", "Namn", name),
-        h("label.field", "Låst till", sel),
-        h("div.small.muted", "Senast aktiv: " + fmtDate(d.last_seen)),
+        h("label.field", t("d.name"), name),
+        h("label.field", t("d.locked"), sel),
+        h("div.small.muted", t("d.seen", { when: fmtDate(d.last_seen) })),
         h("div.flex",
-          h("button.btn.primary", { onclick: async () => { await pb.update("devices", d.id, { name: name.value, child: childId }); toast("Sparat") } }, "Spara"),
-          h("button.btn.bad", { onclick: async () => { if (confirm("Koppla bort skärmen?")) { await pb.del("devices", d.id); row.remove() } } }, "Koppla bort"),
+          h("button.btn.primary", { onclick: async () => { await pb.update("devices", d.id, { name: name.value, child: childId }); toast(t("saved")) } }, t("save")),
+          h("button.btn.bad", { onclick: async () => { if (confirm(t("d.unpair_confirm"))) { await pb.del("devices", d.id); row.remove() } } }, t("d.unpair")),
         ),
       )
       return row
-    }) : h("div.empty", "Inga skärmar kopplade ännu."),
+    }) : h("div.empty", t("d.empty")),
   ))
 }
 
@@ -645,24 +696,24 @@ async function viewSettings() {
     ticket_seconds: h("input", { type: "number", min: 5, value: s.ticket_seconds, style: { width: "90px" } }),
     ai_enabled: h("input", { type: "checkbox", checked: s.ai_enabled }),
     ai_daily_count: h("input", { type: "number", min: 1, max: 30, value: s.ai_daily_count, style: { width: "90px" } }),
-    ai_guidance: h("textarea", { value: s.ai_guidance }),
+    ai_guidance: h("textarea"),
   }
   f.ai_guidance.value = s.ai_guidance || ""
   clear(main).append(
     h("div.panel.stack",
-      h("h2", "Regler"),
-      h("label.field", "Namn på bion", f.app_title),
-      h("label.check", f.no_repeat, "Ingen upprepning samma dag"),
-      h("label.field", "Snabba program per dag", f.fast_per_day),
-      h("label.check", f.finish_current, "Låt pågående film spelas klart när tiden tar slut"),
-      h("label.field", "Sekunder innan en biljett dras", f.ticket_seconds),
+      h("h2", t("st.rules")),
+      h("label.field", t("st.app_title"), f.app_title),
+      h("label.check", f.no_repeat, t("st.no_repeat")),
+      h("label.field", t("st.fast"), f.fast_per_day),
+      h("label.check", f.finish_current, t("st.finish")),
+      h("label.field", t("st.ticket_seconds"), f.ticket_seconds),
     ),
     h("div.panel.stack",
-      h("h2", "🤖 AI-förslag"),
-      h("p.muted", "Varje morgon söker Claude efter nya klipp som liknar det ni godkänt (och undviker det ni nekat). Förslagen hamnar under ”Granska”. Kräver ANTHROPIC_API_KEY i .env."),
-      h("label.check", f.ai_enabled, "Föreslå nya klipp varje dag"),
-      h("label.field", "Antal förslag per dag", f.ai_daily_count),
-      h("label.field", "Önskemål till AI:n", f.ai_guidance),
+      h("h2", t("st.ai")),
+      h("p.muted", t("st.ai_text")),
+      h("label.check", f.ai_enabled, t("st.ai_enabled")),
+      h("label.field", t("st.ai_count"), f.ai_daily_count),
+      h("label.field", t("st.ai_guidance"), f.ai_guidance),
     ),
     h("div", h("button.btn.primary", { onclick: async () => {
       try {
@@ -676,9 +727,9 @@ async function viewSettings() {
           ai_daily_count: Math.max(1, Math.min(30, +f.ai_daily_count.value || 10)),
           ai_guidance: f.ai_guidance.value,
         })
-        toast("Sparat")
-      } catch (e) { toast(e.message) }
-    } }, "Spara inställningar")),
+        toast(t("saved"))
+      } catch (e) { toast(errText(e)) }
+    } }, t("st.save"))),
   )
 }
 

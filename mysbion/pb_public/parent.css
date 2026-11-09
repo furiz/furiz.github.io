@@ -165,3 +165,4 @@ label.check { display: inline-flex; gap: 8px; align-items: center; cursor: point
 .editor input:not([type="checkbox"]):not([type="color"]), .editor select { width: 100% !important; }
 .row-compact .t div.wrap { white-space: normal; }
 .row-compact > .btn { flex: 0 0 auto; }
+.langsel { min-height: 40px; }

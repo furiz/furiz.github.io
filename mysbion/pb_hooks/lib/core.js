@@ -139,6 +139,7 @@ function feed(child, settings, opts) {
   const vids = $app.findRecordsByFilter("videos", filter, "", 0, 0, params)
 
   const seed = child.id + st.day
+  const childLang = child.getString("language") || "sv"
   const now = Date.now()
   const out = []
   for (const v of vids) {
@@ -155,8 +156,9 @@ function feed(child, settings, opts) {
     if (locked && !opts.favorites) continue // dolda i vanliga flödet, gråa under favoriter
 
     let score = U.hash(seed + v.id)
-    if (v.getString("language") === "sv") score += 0.35
-    else if (v.getString("language") === "none") score += 0.2
+    const vLang = v.getString("language")
+    if (vLang === childLang) score += 0.5 // barnets språk först (svenska eller polska)
+    else if (vLang === "none") score += 0.3
     if (isFav) score += 0.3
     const appr = v.getDateTime("approved_at")
     if (appr && !appr.isZero() && now - appr.unix() * 1000 < 3 * 86400000) score += 0.15
@@ -353,14 +355,14 @@ function syncAll() {
   for (const src of $app.findRecordsByFilter("sources", "active = true", "", 0, 0)) {
     try {
       const r = syncSource(src, false)
-      res.push((src.getString("title") || src.getString("yt_id")) + ": +" + r.added)
+      res.push({ t: src.getString("title") || src.getString("yt_id"), added: r.added })
     } catch (err) {
       src.set("last_error", U.clip(String(err), 1000))
       $app.save(src)
-      res.push((src.getString("title") || src.getString("yt_id")) + ": fel")
+      res.push({ t: src.getString("title") || src.getString("yt_id"), err: true })
     }
   }
-  return res.join(", ") || "Inga aktiva källor"
+  return { k: "sync", items: res }
 }
 
 // Tolkar inklistrad text (en eller flera länkar) och lägger till.
@@ -370,12 +372,13 @@ function addLinks(text, opts) {
   const results = []
   for (const tok of tokens.slice(0, 50)) {
     const p = U.parseYouTube(tok)
-    if (!p) { results.push({ input: tok, ok: false, message: "Känner inte igen länken" }); continue }
+    if (!p) { results.push({ input: tok, ok: false, code: "unknown_link" }); continue }
     try {
       if (p.kind === "video") results.push(addOneVideo(tok, p.id, opts))
       else results.push(addSource(tok, p, opts))
     } catch (err) {
-      results.push({ input: tok, ok: false, message: String(err && err.message ? err.message : err) })
+      const msg = String(err && err.message ? err.message : err)
+      results.push({ input: tok, ok: false, code: /kanal-id|Kanalsidan/.test(msg) ? "no_channel" : "error", message: msg })
     }
   }
   return results
@@ -390,17 +393,17 @@ function addOneVideo(input, ytId, opts) {
       existing.set("approved_at", U.nowIso())
       if (opts.program) existing.set("program", opts.program)
       $app.save(existing)
-      return { input: input, ok: true, kind: "video", title: existing.getString("title"), message: "Fanns redan – nu godkänd" }
+      return { input: input, ok: true, kind: "video", title: existing.getString("title"), code: "exists_approved" }
     }
-    return { input: input, ok: true, kind: "video", title: existing.getString("title"), message: "Fanns redan" }
+    return { input: input, ok: true, kind: "video", title: existing.getString("title"), code: "exists" }
   }
   const oe = YT.oembed(ytId)
-  if (!oe.ok) return { input: input, ok: false, message: oe.reason }
+  if (!oe.ok) return { input: input, ok: false, code: oe.code, message: oe.reason }
   const v = createVideo({
     yt_id: ytId, title: oe.title, channel: oe.author, program: opts.program || "",
     status: "approved", origin: "manual", language: opts.language || "sv",
   })
-  return { input: input, ok: true, kind: "video", id: v.id, title: oe.title, message: oe.portrait ? "Tillagd (obs: Shorts-format)" : "Tillagd" }
+  return { input: input, ok: true, kind: "video", id: v.id, title: oe.title, code: oe.portrait ? "added_short" : "added" }
 }
 
 function addSource(input, p, opts) {
@@ -429,8 +432,7 @@ function addSource(input, p, opts) {
   const r = syncSource(src, true)
   return {
     input: input, ok: true, kind: p.kind, id: src.id, title: src.getString("title"),
-    message: (exists.length ? "Källan fanns redan. " : "Källa tillagd. ") + r.added + " nya videor" +
-      (src.getBool("auto_approve") ? " (godkända)" : " (väntar på granskning)"),
+    code: exists.length ? "source_exists" : "source_added", n: r.added, auto: src.getBool("auto_approve"),
   }
 }
 
@@ -451,7 +453,7 @@ function checkAll(limit) {
       removed++
       failStreak = 0
       v.set("status", "removed")
-      v.set("removed_reason", r.reason)
+      v.set("removed_reason", r.code)
       v.set("checked", U.nowIso())
       $app.save(v)
     } else {
@@ -459,7 +461,7 @@ function checkAll(limit) {
       if (++failStreak >= 5) break // YouTube verkar onåbart – försök igen nästa natt
     }
   }
-  return "Kontrollerade " + (ok + removed) + ": " + ok + " ok, " + removed + " borttagna" + (failed ? ", " + failed + " kunde inte kontrolleras" : "")
+  return { k: "check", total: ok + removed, ok: ok, removed: removed, failed: failed }
 }
 
 // ------------------------------------------------------------ statistik ----

@@ -45,7 +45,13 @@ function buildContext(settings) {
 
   const rejected = $app.findRecordsByFilter("videos", "status = 'rejected'", "-updated", 30, 0)
 
+  // Vilka språk barnen har i sina profiler (svenska och/eller polska).
+  const langs = {}
+  for (const c of $app.findRecordsByFilter("children", "id != ''", "", 0, 0)) langs[c.getString("language") || "sv"] = true
+  const names = { sv: "svenska", pl: "polska" }
+
   return {
+    languages: Object.keys(langs).map((l) => names[l] || l),
     programs: programNames,
     liked: liked.map((r) => "- " + r.title + " (" + r.channel + (r.program ? ", " + r.program : "") + ")"),
     rejected: rejected.map((r) => "- " + r.getString("title") + " (" + r.getString("channel") + ")"),
@@ -62,12 +68,12 @@ function extractJson(text) {
 
 function run(force) {
   const settings = U.settings()
-  if (!settings) return "Inga inställningar"
-  if (!$os.getenv("ANTHROPIC_API_KEY")) return "ANTHROPIC_API_KEY saknas – AI-förslag avstängda"
-  if (!settings.getBool("ai_enabled") && !force) return "AI-förslag är avstängda i inställningarna"
+  if (!settings) return { k: "error", msg: "no settings" }
+  if (!$os.getenv("ANTHROPIC_API_KEY")) return { k: "ai_nokey" }
+  if (!settings.getBool("ai_enabled") && !force) return { k: "ai_off" }
 
   const pending = $app.countRecords("videos", $dbx.hashExp({ status: "pending" }))
-  if (pending >= 40 && !force) return "Hoppade över: " + pending + " förslag väntar redan på granskning"
+  if (pending >= 40 && !force) return { k: "ai_skip", n: pending }
 
   const count = Math.max(1, Math.min(30, settings.getInt("ai_daily_count") || 10))
   const ctx = buildContext(settings)
@@ -77,18 +83,21 @@ function run(force) {
     "Föräldrarna granskar allt innan barnen ser det. Du ska föreslå konkreta, befintliga YouTube-videor " +
     "(watch-länkar till enskilda klipp, inte kanaler, spellistor eller Shorts) som liknar det familjen redan gillar. " +
     "Använd webbsökningen för att hitta och bekräfta riktiga länkar – hitta aldrig på video-id:n. " +
-    "Prioritera svenskt tal, lugnt tempo, pedagogiskt eller musikaliskt innehåll och officiella kanaler. " +
+    "Prioritera tal på barnens språk (anges i uppgiften), lugnt tempo, pedagogiskt eller musikaliskt innehåll och officiella kanaler. " +
     "Undvik unboxing, överraskningsägg, leksaksrecensioner, clickbait, snabba klipp och reklam riktad till barn."
 
   const user =
     "Hitta " + count + " nya klipp.\n\n" +
+    "Barnens språk: " + (ctx.languages.join(" och ") || "svenska") + ". " +
+    (ctx.languages.length > 1 ? "Fördela förslagen ungefär jämnt mellan språken (för polska passar t.ex. klassiker som Reksio, Bolek i Lolek, Miś Uszatek och Pszczółka Maja). " : "") +
+    "Ange language korrekt för varje klipp (sv = svenska, pl = polska, none = utan tal).\n\n" +
     "Föräldrarnas önskemål:\n" + (ctx.guidance || "(inga)") + "\n\n" +
     "Programkategorier som finns (använd exakt namn, eller tom sträng om inget passar):\n" +
     (ctx.programs.join(", ") || "(inga än)") + "\n\n" +
     "Klipp som familjen redan har godkänt och gillar:\n" + (ctx.liked.join("\n") || "(inga än – föreslå klassiska svenska barnprogram)") + "\n\n" +
     "Klipp som föräldrarna har nekat (föreslå inget liknande):\n" + (ctx.rejected.join("\n") || "(inga)") + "\n\n" +
     "Svara till sist med ENDAST ett JSON-objekt, utan annan text, enligt formatet:\n" +
-    '{"videos":[{"url":"https://www.youtube.com/watch?v=XXXXXXXXXXX","title":"…","program":"…","language":"sv|en|none|other","reason":"kort motivering på svenska"}]}'
+    '{"videos":[{"url":"https://www.youtube.com/watch?v=XXXXXXXXXXX","title":"…","program":"…","language":"sv|pl|en|none|other","reason":"kort motivering på svenska"}]}'
 
   const body = {
     model: $os.getenv("CLAUDE_MODEL") || "claude-opus-5-5",
@@ -113,7 +122,7 @@ function run(force) {
     body.messages = [{ role: "user", content: user }, { role: "assistant", content: resp.content }]
     resp = callClaude(body)
   }
-  if (resp.stop_reason === "refusal") return "Claude avböjde förfrågan"
+  if (resp.stop_reason === "refusal") return { k: "ai_refusal" }
 
   const text = (resp.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n")
   const parsed = extractJson(text)
@@ -127,7 +136,7 @@ function run(force) {
     if (C.findVideo(p.id)) { dup++; continue }
     const oe = YT.oembed(p.id)
     if (!oe.ok || oe.portrait) { bad++; continue }
-    const lang = ["sv", "en", "none", "other"].indexOf(s.language) >= 0 ? s.language : "other"
+    const lang = ["sv", "pl", "en", "none", "other"].indexOf(s.language) >= 0 ? s.language : "other"
     C.createVideo({
       yt_id: p.id, title: oe.title || s.title, channel: oe.author,
       program: programsByName[String(s.program || "").toLowerCase()] || "",
@@ -135,7 +144,7 @@ function run(force) {
     })
     added++
   }
-  return added + " nya förslag" + (dup ? ", " + dup + " fanns redan" : "") + (bad ? ", " + bad + " ogiltiga/ej inbäddningsbara" : "")
+  return { k: "ai_done", added: added, dup: dup, bad: bad }
 }
 
 module.exports = { run }

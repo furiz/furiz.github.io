@@ -123,8 +123,9 @@ function runJob(name, fn) {
   try {
     status = fn()
   } catch (err) {
-    status = "Fel: " + String(err && err.message ? err.message : err)
+    status = { k: "error", msg: String(err && err.message ? err.message : err) }
   }
+  if (typeof status !== "string") status = JSON.stringify(status)
   const s = settings()
   if (s) {
     s.set(name + "_last_run", nowIso())

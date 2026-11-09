@@ -1,0 +1,30 @@
+plugins { id "com.android.application" }
+
+// Adressen till bion kan ändras vid bygget: gradle assembleRelease -PkinoUrl=https://...
+def kinoUrl = project.findProperty("kinoUrl") ?: "https://kino.undrar.se/"
+
+android {
+    namespace "se.undrar.kino"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "se.undrar.kino"
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName "1.0"
+        buildConfigField "String", "KINO_URL", "\"${kinoUrl}\""
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Sidladdad app: signeras med debug-nyckeln (se README).
+            signingConfig signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

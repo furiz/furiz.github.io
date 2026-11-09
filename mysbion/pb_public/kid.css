@@ -336,3 +336,17 @@ body::before {
   .top .who-btn { display: none; }
   .top .marquee { min-width: 0; font-size: 18px; padding: 6px 10px; }
 }
+
+/* ---------- TV / fjärrkontroll ---------- */
+.tv :focus { outline: none; }
+.tv :focus-visible, .tv .card:focus, .tv .prog:focus, .tv .kid:focus, .tv button:focus {
+  outline: 5px solid #fff; outline-offset: 4px;
+  box-shadow: 0 0 0 10px rgba(255, 201, 60, .55), 0 12px 30px rgba(0,0,0,.5);
+  transform: scale(1.05); z-index: 2;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.tv .card .heart:focus { transform: scale(1.15); }
+.tv .grid { grid-template-columns: repeat(4, 1fr); }
+.tv .programs { padding-top: 14px; padding-bottom: 20px; }
+.tv .lock-btn { opacity: .8; }
+.tv .card .heart { pointer-events: none; }

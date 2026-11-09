@@ -329,7 +329,10 @@ function openPlayer(v) {
         playsinline: 1, iv_load_policy: 3, cc_load_policy: 0, hl: getLang(), origin: location.origin,
       },
       events: {
-        onReady: () => { try { P.yt.playVideo() } catch {} },
+        onReady: () => {
+          try { P.yt.getIframe().setAttribute("tabindex", "-1") } catch {}
+          try { P.yt.playVideo() } catch {}
+        },
         onStateChange: (ev) => onState(P, ev.data),
         onError: (ev) => { console.warn("YouTube-fel", ev && ev.data); showEnd(P, "broken") },
       },
@@ -352,6 +355,7 @@ function openPlayer(v) {
   })
 
   P.timer = setInterval(() => tick(P), 1000)
+  if (TV) setTimeout(() => { if (player === P) pauseBtn.focus() }, 50)
   showControls()
 }
 
@@ -368,6 +372,7 @@ function onState(P, s) {
   } else if (s === YS.PAUSED) {
     P.playing = false
     P.cover.classList.remove("hidden")
+    if (TV) P.cover.querySelector(".bigplay").focus()
     P.pauseBtn.className = "ctl playic"
     showControls()
     report(P)
@@ -447,6 +452,7 @@ function showEnd(P, kind) {
     h("button.btn-big", { onclick: () => closePlayer() }, t("k.end_back")),
   )
   P.frame.append(card)
+  if (TV) card.querySelector(".btn-big").focus()
   P.autoClose = setTimeout(() => closePlayer(), kind === "done" ? 12000 : 20000)
 }
 
@@ -494,12 +500,20 @@ function lockButton(style) {
   btn.addEventListener("pointerleave", stop)
   btn.addEventListener("pointercancel", stop)
   btn.addEventListener("contextmenu", (e) => e.preventDefault())
+  // Fjärrkontroll/tangentbord: tryck OK tre gånger snabbt för vuxenspärren.
+  let taps = []
+  btn.addEventListener("click", () => {
+    const now = Date.now()
+    taps = taps.filter((x) => now - x < 2000).concat([now])
+    if (taps.length >= 3) { taps = []; showGate() }
+  })
   return btn
 }
 
 function modal(...content) {
   const bg = h("div.modal-bg", { onclick: (e) => { if (e.target === bg) bg.remove() } }, h("div.modal", ...content))
   document.body.append(bg)
+  if (TV) setTimeout(() => { const f = focusables(bg)[0]; if (f) f.focus() }, 30)
   return bg
 }
 
@@ -645,6 +659,94 @@ function pastel(s) {
   let n = 0
   for (const ch of String(s || "")) n = (n * 31 + ch.charCodeAt(0)) >>> 0
   return `hsl(${n % 360} 70% 62%)`
+}
+
+// ------------------------------------------------- TV / fjärrkontroll -----
+// I TV-appen (eller med ?tv=1) styrs allt med pilknapparna, OK och Tillbaka.
+
+function focusables(root) {
+  return [...root.querySelectorAll("button, a[href], input, select, textarea")]
+    .filter((el) => !el.disabled && el.offsetParent !== null && el.getClientRects().length)
+    .filter((el) => !el.classList.contains("heart")) // hjärtat sätts från pekskärm, inte fjärrkontroll
+}
+
+// Det lager som är "överst" just nu: dialog > spelare > stängt-skärm > sidan.
+function activeLayer() {
+  const modals = document.querySelectorAll(".modal-bg")
+  if (modals.length) return modals[modals.length - 1]
+  const pl = document.querySelector(".player")
+  if (pl) return pl
+  const closed = document.querySelector(".closed")
+  if (closed) return closed
+  return app
+}
+
+function moveFocus(dir) {
+  const layer = activeLayer()
+  const items = focusables(layer)
+  if (!items.length) return
+  const cur = document.activeElement
+  if (!cur || !layer.contains(cur) || cur === document.body) {
+    const start = layer.querySelector(".prog.on") || layer.querySelector(".card") || items[0]
+    start.focus()
+    return
+  }
+  const r = cur.getBoundingClientRect()
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2
+  let best = null, bestScore = Infinity
+  for (const el of items) {
+    if (el === cur || cur.contains(el) || el.contains(cur)) continue
+    const b = el.getBoundingClientRect()
+    const x = b.left + b.width / 2, y = b.top + b.height / 2
+    const dx = x - cx, dy = y - cy
+    let main, side
+    if (dir === "right") { if (dx <= 4) continue; main = dx; side = Math.abs(dy) }
+    else if (dir === "left") { if (dx >= -4) continue; main = -dx; side = Math.abs(dy) }
+    else if (dir === "down") { if (dy <= 4) continue; main = dy; side = Math.abs(dx) }
+    else { if (dy >= -4) continue; main = -dy; side = Math.abs(dx) }
+    const score = main + side * 2.5
+    if (score < bestScore) { bestScore = score; best = el }
+  }
+  if (best) {
+    best.focus()
+    best.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" })
+  }
+}
+
+// Anropas av Android-appen när Tillbaka trycks. Avslutar aldrig appen.
+window.mysbionBack = () => {
+  const modals = document.querySelectorAll(".modal-bg")
+  if (modals.length) { modals[modals.length - 1].remove(); return true }
+  if (player) { closePlayer(); return true }
+  if (current) { current = ""; renderPrograms(); loadFeed(); return true }
+  return true
+}
+
+document.addEventListener("keydown", (e) => {
+  const tag = (document.activeElement && document.activeElement.tagName) || ""
+  const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT"
+  const dirs = { ArrowRight: "right", ArrowLeft: "left", ArrowDown: "down", ArrowUp: "up" }
+  if (player) showControls()
+  if (dirs[e.key] && !typing) {
+    e.preventDefault()
+    moveFocus(dirs[e.key])
+  } else if (e.key === "MediaPlayPause" || e.key === "MediaPlay" || e.key === "MediaPause") {
+    if (player) { e.preventDefault(); player.playing ? pause() : resume() }
+  } else if (e.key === "Escape" || e.key === "BrowserBack" || e.key === "GoBack") {
+    if (window.mysbionBack()) e.preventDefault()
+  }
+})
+
+const TV = /MysbionTV/.test(navigator.userAgent) || new URLSearchParams(location.search).has("tv")
+if (TV) {
+  document.documentElement.classList.add("tv")
+  // Sätt fokus på något vettigt när sidan ritats om (t.ex. nytt flöde).
+  new MutationObserver(() => {
+    if (document.activeElement && document.activeElement !== document.body && document.contains(document.activeElement)) return
+    const layer = activeLayer()
+    const start = layer.querySelector(".prog.on") || layer.querySelector(".kid") || focusables(layer)[0]
+    if (start) start.focus({ preventScroll: true })
+  }).observe(document.body, { childList: true, subtree: true })
 }
 
 loadYT().catch(() => {})

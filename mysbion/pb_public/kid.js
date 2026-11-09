@@ -94,7 +94,7 @@ async function boot() {
     if (!dev) return renderPair()
     return renderError(t("k.unreachable"), e.message)
   }
-  document.title = state.title || "Mysbion"
+  document.title = appTitle()
   if (!state.children.length) return renderError(t("k.nokids"), t("k.nokids_text"))
   const remembered = rememberedChild()
   const pick = state.children.length === 1 ? state.children[0] : state.children.find((c) => c.id === remembered)
@@ -155,7 +155,7 @@ function renderHome() {
   clear(app).append(
     h("div.curtain"),
     h("header.top",
-      h("div.marquee", state.title || "Mysbion"),
+      h("div.marquee", appTitle()),
       h("div.moon", { hidden: new Date().getHours() < 17 }, "🌙"),
       h("div.spacer"),
       el.status,
@@ -609,6 +609,12 @@ function langSwitch(inHeader) {
     }, FLAGS[l])))
 }
 
+// Bions namn i valt språk (Mysbion / Kino Przytulas – ändras under Inställningar).
+function appTitle() {
+  if (getLang() === "pl") return (state && state.title_pl) || "Kino Przytulas"
+  return (state && state.title) || "Mysbion"
+}
+
 async function switchLang(l) {
   if (l === getLang()) return
   deviceLang = l
@@ -621,6 +627,7 @@ async function switchLang(l) {
     child = state.children.find((c) => c.id === child.id) || child
   } catch {}
   current = ""
+  document.title = appTitle()
   renderHome()
   loadFeed()
 }

@@ -147,7 +147,7 @@ function renderShell() {
   clear(app).append(h("div.shell",
     h("div.head",
       h("div.row1",
-        h("div.logo", "🍿 Mys", h("span", "bion")),
+        getLang() === "pl" ? h("div.logo", "🍿 Kino ", h("span", "Przytulas")) : h("div.logo", "🍿 Mys", h("span", "bion")),
         h("div.grow"),
         langSwitch(),
         h("a.btn", { href: "index.html" }, t("p.kidview")),
@@ -689,6 +689,7 @@ async function viewSettings() {
   const s = (await pb.list("settings", { perPage: 1 })).items[0]
   const f = {
     app_title: h("input", { value: s.app_title, maxLength: 40 }),
+    app_title_pl: h("input", { value: s.app_title_pl || "Kino Przytulas", maxLength: 40 }),
     no_repeat: h("input", { type: "checkbox", checked: s.no_repeat }),
     fast_per_day: h("input", { type: "number", min: 0, value: s.fast_per_day, style: { width: "90px" } }),
     finish_current: h("input", { type: "checkbox", checked: s.finish_current }),
@@ -702,6 +703,7 @@ async function viewSettings() {
     h("div.panel.stack",
       h("h2", t("st.rules")),
       h("label.field", t("st.app_title"), f.app_title),
+      h("label.field", t("st.app_title_pl"), f.app_title_pl),
       h("label.check", f.no_repeat, t("st.no_repeat")),
       h("label.field", t("st.fast"), f.fast_per_day),
       h("label.check", f.finish_current, t("st.finish")),
@@ -718,6 +720,7 @@ async function viewSettings() {
       try {
         await pb.update("settings", s.id, {
           app_title: f.app_title.value.trim() || "Mysbion",
+          app_title_pl: f.app_title_pl.value.trim() || "Kino Przytulas",
           no_repeat: f.no_repeat.checked,
           fast_per_day: +f.fast_per_day.value || 0,
           finish_current: f.finish_current.checked,

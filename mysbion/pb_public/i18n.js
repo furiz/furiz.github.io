@@ -273,7 +273,8 @@ const sv = {
 
   // --- inställningar
   "st.rules": "Regler",
-  "st.app_title": "Namn på bion",
+  "st.app_title": "Namn på bion (svenska)",
+  "st.app_title_pl": "Namn på bion (polska)",
   "st.no_repeat": "Ingen upprepning samma dag",
   "st.fast": "Snabba program per dag",
   "st.finish": "Låt pågående film spelas klart när tiden tar slut",
@@ -369,10 +370,10 @@ const pl = {
   "k.pair_done": "Gotowe – uruchom kino",
   "k.device_default": "Ekran dziecka",
 
-  "p.title": "Mysbion – rodzice",
+  "p.title": "Kino Przytulas – rodzice",
   "p.kidview": "Widok dziecka",
   "p.to_kidview": "← Do widoku dziecka",
-  "p.welcome": "🍿 Witamy w Mysbion",
+  "p.welcome": "🍿 Witamy w Kinie Przytulas",
   "p.welcome_text": "Utwórz pierwsze konto rodzica. Kolejnych rodziców możesz dodać później w panelu PocketBase (/_/).",
   "p.setup_disabled": "BION_SETUP_CODE nie jest ustawiony w .env – ustaw go i uruchom ponownie kontener.",
   "p.setup_code": "Kod instalacyjny",
@@ -381,7 +382,7 @@ const pl = {
   "p.your_name_ph": "Twoje imię",
   "p.pass_ph": "co najmniej 10 znaków",
   "p.create_account": "Utwórz konto",
-  "p.login_title": "🍿 Mysbion – rodzice",
+  "p.login_title": "🍿 Kino Przytulas – rodzice",
   "p.error": "Coś poszło nie tak: {msg}",
   "tab.oversikt": "Przegląd",
   "tab.granska": "Do sprawdzenia",
@@ -543,7 +544,8 @@ const pl = {
   "d.empty": "Brak połączonych ekranów.",
 
   "st.rules": "Zasady",
-  "st.app_title": "Nazwa kina",
+  "st.app_title": "Nazwa kina (szwedzki)",
+  "st.app_title_pl": "Nazwa kina (polski)",
   "st.no_repeat": "Bez powtórek tego samego dnia",
   "st.fast": "Szybkie programy dziennie",
   "st.finish": "Pozwól dokończyć film, gdy skończy się czas",

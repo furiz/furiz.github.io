@@ -23,6 +23,7 @@ routerAdd("GET", "/api/bion/state", (e) => {
     const withContent = C.programsWithContent(lang)
     return {
       title: settings ? settings.getString("app_title") : "Mysbion",
+      title_pl: (settings && settings.getString("app_title_pl")) || "Kino Przytulas",
       finish_current: settings ? settings.getBool("finish_current") : true,
       device: device,
       children: children.map((c) => ({

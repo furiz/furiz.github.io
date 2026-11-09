@@ -50,8 +50,8 @@ for _ in $(seq 1 30); do
 done
 
 echo "==> Installerar Mysbion i containern"
-pct exec "$CTID" -- bash -c "apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null"
-pct exec "$CTID" -- bash -c "curl -fsSL https://raw.githubusercontent.com/furiz/furiz.github.io/refs/heads/$BRANCH/mysbion/deploy/install.sh | BRANCH=$BRANCH bash"
+pct exec "$CTID" -- env LC_ALL=C.UTF-8 LANG=C.UTF-8 bash -c "apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null"
+pct exec "$CTID" -- env LC_ALL=C.UTF-8 LANG=C.UTF-8 bash -c "curl -fsSL https://raw.githubusercontent.com/furiz/furiz.github.io/refs/heads/$BRANCH/mysbion/deploy/install.sh | BRANCH=$BRANCH bash"
 
 IP="$(pct exec "$CTID" -- hostname -I | awk '{print $1}')"
 echo

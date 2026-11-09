@@ -2,6 +2,17 @@
 // Mysbion – API-rutter och schemalagda jobb.
 // OBS: varje handler körs isolerat, därför require() inuti varje funktion.
 
+// Webbsidans filer (html/js/css) ska alltid kontrolleras mot servern, annars visar
+// Cloudflare och webbläsare/TV-appen gamla versioner i flera timmar efter en uppdatering.
+// "no-cache" = får sparas men måste valideras (billigt: 304 om inget ändrats).
+routerUse((e) => {
+  const path = e.request.url.path
+  if (!path.startsWith("/api/") && !path.startsWith("/_/")) {
+    e.response.header().set("Cache-Control", "no-cache")
+  }
+  return e.next()
+})
+
 // ======================================================= barnskärmen ======
 
 // Allt barnvyn behöver vid start: titel, barn (med dagens status) och program.

@@ -6,6 +6,15 @@ const YT = require(`${__hooks}/lib/yt.js`)
 
 // ---------------------------------------------------------------- status --
 
+// En film får inte startas om den inte ryms i dagens återstående tid (+3 min marginal).
+// Längden är känd när den hämtats via YouTube-API:t eller när filmen spelats en gång.
+const LONG_GRACE = 180
+function tooLong(video, st) {
+  if (st.seconds_left === null || st.seconds_left === undefined) return false
+  const d = video.getInt("duration")
+  return d > 0 && d > st.seconds_left + LONG_GRACE
+}
+
 function ticketSeconds(settings) {
   const n = settings ? settings.getInt("ticket_seconds") : 0
   return n > 0 ? n : 20
@@ -176,6 +185,7 @@ function feed(child, settings, opts) {
     let locked = null
     if (noRepeat && st.watched[v.id]) locked = "seen"
     else if (isFast && st.fast_blocked) locked = "fast"
+    else if (tooLong(v, st)) locked = "long"
     if (locked && !opts.favorites) continue // dolda i vanliga flödet, gråa under favoriter
 
     let score = U.hash(seed + v.id)
@@ -250,6 +260,7 @@ function startSession(auth, childId, videoId) {
   if (!st.open) throw httpError(403, st.reason, "Bion är stängd")
   if ((settings ? settings.getBool("no_repeat") : true) && st.watched[video.id]) throw httpError(409, "seen", "Redan sett idag")
   if (isFast && st.fast_blocked) throw httpError(409, "fast", "Snabba program är slut för idag")
+  if (tooLong(video, st)) throw httpError(409, "long", "Filmen är för lång för tiden som är kvar")
 
   const col = $app.findCollectionByNameOrId("sessions")
   const s = new Record(col)
@@ -364,6 +375,7 @@ function syncSource(src, full) {
     })
     added++
   }
+  if (added) { try { fillDurations(added + 20) } catch (_) {} }
   src.set("last_synced", U.nowIso())
   src.set("last_error", "")
   $app.save(src)
@@ -401,6 +413,7 @@ function addLinks(text, opts) {
       results.push({ input: tok, ok: false, code: /kanal-id|Kanalsidan/.test(msg) ? "no_channel" : "error", message: msg })
     }
   }
+  try { fillDurations(100) } catch (_) {}
   return results
 }
 
@@ -458,6 +471,33 @@ function addSource(input, p, opts) {
 
 // ------------------------------------------------------- döda klipp ---------
 
+// Hämta längd för klipp som saknar den (kräver YOUTUBE_API_KEY). Direktsändningar
+// (oändligt långa) tas bort ur bion.
+function fillDurations(limit) {
+  if (!$os.getenv("YOUTUBE_API_KEY")) return 0
+  const vids = $app.findRecordsByFilter("videos", "duration = 0 && (status = 'approved' || status = 'pending')", "-created", limit || 1000, 0)
+  let done = 0
+  for (let i = 0; i < vids.length; i += 50) {
+    const batch = vids.slice(i, i + 50)
+    let info
+    try { info = YT.details(batch.map((v) => v.getString("yt_id"))) } catch (_) { break }
+    if (!info) break
+    for (const v of batch) {
+      const d = info[v.getString("yt_id")]
+      if (!d) continue
+      if (d.live) {
+        v.set("status", "removed")
+        v.set("removed_reason", "live")
+      } else if (d.seconds > 0) {
+        v.set("duration", d.seconds)
+      } else continue
+      $app.save(v)
+      done++
+    }
+  }
+  return done
+}
+
 function checkAll(limit) {
   const vids = $app.findRecordsByFilter("videos", "status = 'approved' || status = 'pending'", "checked", limit || 2000, 0)
   let ok = 0, removed = 0, failed = 0, failStreak = 0
@@ -481,6 +521,7 @@ function checkAll(limit) {
       if (++failStreak >= 5) break // YouTube verkar onåbart – försök igen nästa natt
     }
   }
+  fillDurations()
   return { k: "check", total: ok + removed, ok: ok, removed: removed, failed: failed }
 }
 
@@ -540,5 +581,5 @@ function stats(days) {
 module.exports = {
   childStatus, publicStatus, programMap, langFilter, programsWithContent, programJson, programAllowed, feed,
   startSession, progress, toggleFavorite, addLinks, syncSource, syncAll, checkAll,
-  stats, findVideo, createVideo, httpError,
+  stats, findVideo, fillDurations, createVideo, httpError,
 }

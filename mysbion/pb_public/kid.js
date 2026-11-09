@@ -43,6 +43,7 @@ let current = ""                      // "" = allt, "fav" = favoriter, annars pr
 let feed = null                       // { status, videos }
 let player = null                     // aktiv spelare (objekt nedan)
 let refreshTimer = null
+const MAX_OVERRUN = 600                // högst 10 min extra när tiden tar slut mitt i en film
 let deviceLang = getLang()             // språk innan ett barn valts (sparas på enheten)
 
 // ------------------------------------------------------------------ API ---
@@ -254,7 +255,7 @@ function renderGrid() {
       onclick: () => onCard(v),
     },
       h("img.thumb", { src: thumb(v.yt), alt: "", loading: i < 9 ? "eager" : "lazy" }),
-      v.locked ? h("div.badge", v.locked === "seen" ? t("k.badge_seen") : t("k.badge_fast")) : null,
+      v.locked ? h("div.badge", v.locked === "seen" ? t("k.badge_seen") : v.locked === "long" ? t("k.badge_long") : t("k.badge_fast")) : null,
       heart,
       h("div.play"),
       h("div.title", v.title),
@@ -274,6 +275,7 @@ async function toggleFav(v, btn) {
 function onCard(v) {
   if (v.locked === "seen") return toast(t("k.toast_seen"))
   if (v.locked === "fast") return toast(t("k.toast_fast"))
+  if (v.locked === "long") return toast(t("k.toast_long"))
   if (feed && !feed.status.open) return
   openPlayer(v)
 }
@@ -349,7 +351,7 @@ function openPlayer(v) {
   }).catch((e) => {
     if (player !== P) return
     destroyPlayer()
-    const msg = { seen: t("k.toast_seen"), fast: t("k.toast_fast") }[e.code]
+    const msg = { seen: t("k.toast_seen"), fast: t("k.toast_fast"), long: t("k.toast_long") }[e.code]
     toast(msg || t("k.toast_closed"))
     loadFeed(true)
   })
@@ -397,7 +399,8 @@ function tick(P) {
     const st = P.status
     if (st && st.seconds_left !== null && st.seconds_left !== undefined) {
       const left = st.seconds_left - (P.watched - (P.statusAt || 0))
-      if (left <= 0 && !P.finishCurrent && !P.stopAfter) {
+      // Tiden slut: stoppa direkt, eller (om "spela klart" är på) senast 10 min efter.
+      if (left <= 0 && (!P.finishCurrent || left <= -MAX_OVERRUN) && !P.stopAfter) {
         P.stopAfter = true
         try { P.yt.pauseVideo() } catch {}
         report(P)

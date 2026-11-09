@@ -141,4 +141,29 @@ function resolveChannel(path) {
   return { id: id, title: title }
 }
 
-module.exports = { oembed, rss, scrape, latest, playlistAll, resolveChannel, decodeXml }
+// ISO 8601-längd (PT1H2M3S) -> sekunder.
+function isoSeconds(s) {
+  const m = String(s || "").match(/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/)
+  if (!m) return 0
+  return (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0)
+}
+
+// Längd (sekunder) och om klippet är en direktsändning, för upp till 50 id:n per anrop.
+// Kräver YOUTUBE_API_KEY (1 kvotenhet per anrop). Returnerar null utan nyckel.
+function details(ids) {
+  const key = $os.getenv("YOUTUBE_API_KEY")
+  if (!key || !ids.length) return null
+  const r = get("https://www.googleapis.com/youtube/v3/videos?part=contentDetails,snippet&id=" +
+    ids.slice(0, 50).map(encodeURIComponent).join(",") + "&key=" + encodeURIComponent(key))
+  if (r.status !== 200 || !r.json) throw new Error("YouTube API svarade " + r.status)
+  const out = {}
+  for (const it of (r.json.items || [])) {
+    out[it.id] = {
+      seconds: isoSeconds(it.contentDetails && it.contentDetails.duration),
+      live: !!(it.snippet && it.snippet.liveBroadcastContent && it.snippet.liveBroadcastContent !== "none"),
+    }
+  }
+  return out
+}
+
+module.exports = { oembed, rss, scrape, latest, playlistAll, resolveChannel, decodeXml, details, isoSeconds }

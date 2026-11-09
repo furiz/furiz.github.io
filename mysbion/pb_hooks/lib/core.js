@@ -325,7 +325,7 @@ function syncSource(src, full) {
     try { items = YT.playlistAll(listId, 300) } catch (err) { items = null }
   }
   if (!items) {
-    const feedRes = YT.rss(kind, id)
+    const feedRes = YT.latest(kind, id)
     items = feedRes.items
     title = feedRes.title
   }

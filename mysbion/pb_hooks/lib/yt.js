@@ -45,7 +45,7 @@ function rss(kind, id) {
   const url = "https://www.youtube.com/feeds/videos.xml?" + (kind === "channel" ? "channel_id=" : "playlist_id=") + encodeURIComponent(id)
   // YouTubes RSS svarar ibland tillfälligt 404/500 – försök några gånger.
   let r = get(url)
-  for (let i = 0; i < 3 && r.status !== 200; i++) {
+  for (let i = 0; i < 1 && r.status !== 200; i++) {
     sleep(1500 * (i + 1))
     r = get(url)
   }
@@ -69,6 +69,41 @@ function rss(kind, id) {
 }
 
 // Hela spellistan via YouTube Data API (bara om YOUTUBE_API_KEY är satt).
+// Läser kanalens videoflik eller spellistans sida direkt (ingen nyckel behövs).
+// Används i första hand eftersom YouTubes RSS ofta svarar 404. Ger ~30 klipp.
+function scrape(kind, id) {
+  const url = kind === "channel"
+    ? "https://www.youtube.com/channel/" + encodeURIComponent(id) + "/videos"
+    : "https://www.youtube.com/playlist?list=" + encodeURIComponent(id)
+  const r = get(url)
+  if (r.status !== 200) throw new Error("YouTube-sidan svarade " + (r.error || r.status))
+  const html = r.text
+  const title = decodeXml((html.match(/<meta property="og:title" content="([^"]*)"/) || [])[1] || "")
+  const esc = id.replace(/[-_]/g, "\\$&")
+  const re = kind === "channel"
+    ? /"videoId":"([A-Za-z0-9_-]{11})"/g
+    : new RegExp('"videoId":"([A-Za-z0-9_-]{11})","playlistId":"' + esc + '"', "g")
+  const seen = {}
+  const items = []
+  let m
+  while ((m = re.exec(html)) && items.length < 60) {
+    if (seen[m[1]]) continue
+    seen[m[1]] = true
+    items.push({ id: m[1], title: "", author: "", short: false })
+  }
+  if (!items.length) throw new Error("Hittade inga videor på YouTube-sidan")
+  return { title: title, items: items }
+}
+
+// Senaste klippen: läs sidan först, RSS som reserv.
+function latest(kind, id) {
+  try {
+    return scrape(kind, id)
+  } catch (err) {
+    try { return rss(kind, id) } catch (_) { throw err }
+  }
+}
+
 function playlistAll(listId, max) {
   const key = $os.getenv("YOUTUBE_API_KEY")
   if (!key) return null
@@ -106,4 +141,4 @@ function resolveChannel(path) {
   return { id: id, title: title }
 }
 
-module.exports = { oembed, rss, playlistAll, resolveChannel, decodeXml }
+module.exports = { oembed, rss, scrape, latest, playlistAll, resolveChannel, decodeXml }

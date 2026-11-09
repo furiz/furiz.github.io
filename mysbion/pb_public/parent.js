@@ -54,7 +54,7 @@ function langSwitch() {
       document.title = t("p.title")
       session ? renderShell() : renderLogin()
     },
-  }, Object.keys(UI_LANGS).map((l) => h("option", { value: l, selected: l === getLang() }, FLAGS[l] + " " + UI_LANGS[l])))
+  }, Object.keys(UI_LANGS).map((l) => h("option", { value: l, selected: l === getLang() }, UI_LANGS[l])))
 }
 
 // ------------------------------------------------------------- start -----

@@ -199,6 +199,21 @@ onRecordUpdateRequest((e) => {
   return e.next()
 }, "videos")
 
+// Ändras program eller språk på en kanal/spellista följer redan hämtade klipp med.
+onRecordUpdateRequest((e) => {
+  const before = e.record.original()
+  const progChanged = before.getString("program") !== e.record.getString("program")
+  const langChanged = before.getString("language") !== e.record.getString("language")
+  e.next()
+  if (!progChanged && !langChanged) return
+  const vids = $app.findRecordsByFilter("videos", "source = {:s}", "", 0, 0, { s: e.record.id })
+  for (const v of vids) {
+    if (progChanged) v.set("program", e.record.getString("program"))
+    if (langChanged) v.set("language", e.record.getString("language"))
+    $app.save(v)
+  }
+}, "sources")
+
 // ======================================================= schemalagt =======
 
 // Nya klipp från godkända kanaler/spellistor – var sjätte timme.

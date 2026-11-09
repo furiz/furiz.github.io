@@ -24,12 +24,16 @@ routerAdd("GET", "/api/bion/state", (e) => {
     return {
       title: settings ? settings.getString("app_title") : "Mysbion",
       title_pl: (settings && settings.getString("app_title_pl")) || "Kino Przytulas",
+      // Familjebilder i bakgrunden (laddas upp i föräldravyn, lagras bara här).
+      family: settings ? (settings.getStringSlice("family_images") || []).map((f) =>
+        "/api/files/settings/" + settings.id + "/" + f + "?thumb=400x0") : [],
       device: device,
       children: children.map((c) => ({
         id: c.id,
         name: c.getString("name"),
         emoji: c.getString("emoji"),
         color: c.getString("color"),
+        photo: c.getString("photo") ? "/api/files/children/" + c.id + "/" + c.getString("photo") + "?thumb=600x0" : "",
         status: C.publicStatus(C.childStatus(c, settings)),
         programs: Object.keys(programs)
           .filter((pid) => withContent[pid] && C.programAllowed(c, pid, programs))

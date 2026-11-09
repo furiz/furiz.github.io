@@ -262,6 +262,12 @@ const sv = {
   "c.bed_to": "Bion öppnar",
   "c.language": "Språk (profil)",
   "c.allowed": "Tillåtna program (inget ikryssat = alla):",
+  "c.photo": "Egen bild (valfri)",
+  "c.photo_remove": "Ta bort bilden",
+  "st.family": "👨‍👩‍👦 Familjen i bakgrunden",
+  "st.family_text": "Bilderna visas som polaroider i barnvyn: tydligt på ”Vem ska titta?” och ”Sov gott”, diskret bakom filmerna. De sparas bara på er egen server. Porträttbilder (stående) passar bäst. Upp till 6 visas.",
+  "st.family_add": "Ladda upp",
+  "st.family_empty": "Inga bilder uppladdade än.",
   "c.delete_confirm": "Ta bort {name} och all tittarhistorik?",
 
   // --- skärmar
@@ -539,6 +545,12 @@ const pl = {
   "c.bed_to": "Kino otwiera się",
   "c.language": "Język (profil)",
   "c.allowed": "Dozwolone programy (nic nie zaznaczone = wszystkie):",
+  "c.photo": "Własne zdjęcie (opcjonalnie)",
+  "c.photo_remove": "Usuń zdjęcie",
+  "st.family": "👨‍👩‍👦 Rodzina w tle",
+  "st.family_text": "Zdjęcia pojawiają się jako polaroidy w widoku dziecka: wyraźnie na ekranie „Kto dziś ogląda?” i „Dobranoc”, dyskretnie za filmami. Są zapisywane tylko na waszym serwerze. Najlepiej pasują pionowe portrety. Wyświetlanych jest do 6.",
+  "st.family_add": "Prześlij",
+  "st.family_empty": "Nie przesłano jeszcze zdjęć.",
   "c.delete_confirm": "Usunąć {name} i całą historię oglądania?",
 
   "d.title": "Ekrany dzieci",

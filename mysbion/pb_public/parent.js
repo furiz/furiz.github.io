@@ -625,12 +625,23 @@ function childEditor(c) {
   const minutes = h("input", { type: "number", min: 0, value: d.daily_minutes || 0 })
   const from = h("input", { type: "time", value: d.bedtime_from || "" })
   const to = h("input", { type: "time", value: d.bedtime_to || "" })
+  const photoFile = h("input", { type: "file", accept: "image/*" })
+  const photoRemove = h("input", { type: "checkbox" })
+  const photoPrev = h("div.avatar-prev", { style: { background: d.color || "#ff9fce" } },
+    c && c.photo ? h("img", { src: `/api/files/children/${c.id}/${c.photo}?thumb=600x0`, alt: "" }) : (d.emoji || "🙂"))
+  photoFile.addEventListener("change", () => {
+    const f = photoFile.files[0]
+    if (f) clear(photoPrev).append(h("img", { src: URL.createObjectURL(f), alt: "" }))
+  })
   const allowed = new Set(d.allowed_programs || [])
   const checks = h("div.checks", programs.map((p) => h("label.check",
     h("input", { type: "checkbox", checked: allowed.has(p.id), onchange: (e) => e.target.checked ? allowed.add(p.id) : allowed.delete(p.id) }),
     (p.emoji || "") + " " + p.name)))
   return h("div.editor",
+    photoPrev,
     h("label.field", t("c.name"), name),
+    h("label.field", t("c.photo"), photoFile),
+    c && c.photo ? h("label.check", photoRemove, t("c.photo_remove")) : null,
     h("label.field", t("pr.emoji"), emoji),
     h("label.field", t("pr.color"), col),
     h("label.field", t("c.tickets"), tickets),
@@ -646,8 +657,13 @@ function childEditor(c) {
           bedtime_from: from.value, bedtime_to: to.value, allowed_programs: [...allowed],
         }
         try {
-          if (c) await pb.update("children", c.id, data)
-          else await pb.create("children", { ...data, sort: d.sort })
+          if (photoRemove.checked) data.photo = null
+          const rec = c ? await pb.update("children", c.id, data) : await pb.create("children", { ...data, sort: d.sort })
+          if (photoFile.files[0]) {
+            const fd = new FormData()
+            fd.append("photo", photoFile.files[0])
+            await pb.update("children", rec.id, null, fd)
+          }
           toast(t("saved"))
           viewChildren()
         } catch (e) { toast(errText(e)) }
@@ -689,6 +705,41 @@ async function viewDevices() {
   ))
 }
 
+// ---------------------------------------------------- familjen i bakgrunden
+
+function familyPanel(s) {
+  const list = h("div.family-list")
+  const render = (names) => {
+    clear(list)
+    if (!names.length) list.append(h("p.muted.small", t("st.family_empty")))
+    for (const n of names) {
+      list.append(h("div.family-item",
+        h("img", { src: `/api/files/settings/${s.id}/${n}?thumb=400x0`, alt: "" }),
+        h("button.btn.bad", { onclick: async () => {
+          try { const r = await pb.update("settings", s.id, { "family_images-": [n] }); render(r.family_images || []) } catch (e) { toast(errText(e)) }
+        } }, "✕"),
+      ))
+    }
+  }
+  const input = h("input", { type: "file", accept: "image/*", multiple: true })
+  const add = h("button.btn.primary", { onclick: async () => {
+    if (!input.files.length) return
+    const fd = new FormData()
+    for (const f of input.files) fd.append("family_images+", f)
+    add.disabled = true
+    try { const r = await pb.update("settings", s.id, null, fd); input.value = ""; render(r.family_images || []); toast(t("saved")) }
+    catch (e) { toast(errText(e)) }
+    add.disabled = false
+  } }, t("st.family_add"))
+  render(s.family_images || [])
+  return h("div.panel.stack",
+    h("h2", t("st.family")),
+    h("p.muted", t("st.family_text")),
+    list,
+    h("div.flex", input, add),
+  )
+}
+
 // ------------------------------------------------------------ inställningar
 
 async function viewSettings() {
@@ -713,6 +764,7 @@ async function viewSettings() {
       h("label.field", t("st.fast"), f.fast_per_day),
       h("label.field", t("st.ticket_seconds"), f.ticket_seconds),
     ),
+    familyPanel(s),
     h("div.panel.stack",
       h("h2", t("st.ai")),
       h("p.muted", t("st.ai_text")),

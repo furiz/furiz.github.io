@@ -362,3 +362,43 @@ body::before {
 .countdown.hidden { opacity: 0; }
 .countdown.urgent { background: var(--red); border-color: #fff; animation: pulse-cd 1s ease-in-out infinite; }
 @keyframes pulse-cd { 50% { transform: scale(1.08); } }
+
+/* ---------- Familjen: avatarbilder och polaroider i bakgrunden ---------- */
+.face.photo, .who-btn.photo { position: relative; overflow: hidden; }
+.avatar-img {
+  position: absolute; left: 50%; top: 50%; width: 175%; height: auto;
+  transform: translate(-50%, -41%); /* ansiktet sitter ~40 % ner i porträttbilderna */
+}
+.who-btn.photo { border-width: 3px; border-color: rgba(255,255,255,.7); }
+
+.top, .programs, .grid, .who > * { position: relative; z-index: 1; }
+.family {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 0; pointer-events: none;
+  display: flex; justify-content: center; align-items: flex-end; gap: clamp(8px, 2.5vw, 34px);
+  padding: 0 16px;
+}
+.polaroid {
+  width: clamp(96px, 14vw, 200px); background: #fffdf6; padding: 7px 7px 20px; border-radius: 6px;
+  box-shadow: 0 10px 26px rgba(0,0,0,.45);
+  transform: rotate(var(--r));
+}
+.polaroid img { display: block; width: 100%; border-radius: 3px; }
+
+/* Startsidan: diskret, tittar upp i nederkanten */
+.family.fam-home { opacity: .32; }
+.family.fam-home .polaroid { transform: rotate(var(--r)) translateY(48%); }
+
+/* Vem ska titta?: hela familjen tydligt nedtill */
+.family.fam-who .polaroid { width: clamp(90px, 12vw, 170px); transform: rotate(var(--r)) translateY(30%); animation: bob 5s ease-in-out infinite; animation-delay: var(--d); }
+@keyframes bob { 50% { translate: 0 -8px; } }
+.who { padding-bottom: clamp(150px, 24vw, 320px); }
+
+/* Stängt / Sov gott: familjen säger godnatt */
+.family.fam-closed { position: static; margin-bottom: 8px; }
+.family.fam-closed .polaroid { width: clamp(80px, 12vw, 150px); }
+.closed { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+@media (max-width: 560px) {
+  .family.fam-who .polaroid:nth-child(n+5), .family.fam-home .polaroid:nth-child(n+5) { display: none; }
+  .family.fam-closed .polaroid { width: 64px; padding: 4px 4px 12px; }
+}

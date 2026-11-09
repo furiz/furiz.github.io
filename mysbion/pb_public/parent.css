@@ -167,3 +167,9 @@ label.check { display: inline-flex; gap: 8px; align-items: center; cursor: point
 .row-compact > .btn { flex: 0 0 auto; }
 .langsel { min-height: 40px; }
 .kpi .reset { min-height: 30px; padding: 4px 10px; margin-top: 6px; font-size: 13px; }
+.avatar-prev { width: 96px; height: 96px; border-radius: 50%; overflow: hidden; position: relative; display: grid; place-items: center; font-size: 44px; }
+.avatar-prev img { position: absolute; left: 50%; top: 50%; width: 175%; transform: translate(-50%, -41%); }
+.family-list { display: flex; flex-wrap: wrap; gap: 12px; }
+.family-item { position: relative; width: 120px; }
+.family-item img { width: 100%; border-radius: 8px; display: block; box-shadow: var(--shadow); }
+.family-item .btn { position: absolute; top: 6px; right: 6px; min-height: 30px; padding: 2px 9px; }

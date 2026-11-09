@@ -127,16 +127,31 @@ function renderError(title, text) {
   )
 }
 
+// Barnets egen bild (uppladdad i föräldravyn) eller emoji.
+function avatar(c) {
+  return c.photo ? h("img.avatar-img", { src: c.photo, alt: "" }) : (c.emoji || "🙂")
+}
+
+// Familjen som polaroidbilder i bakgrunden. mode: "who" | "home" | "closed".
+function familyLayer(mode) {
+  const imgs = (state && state.family) || []
+  if (!imgs.length) return null
+  const rot = [-7, 5, -3, 6, -5, 4]
+  return h("div.family.fam-" + mode, { "aria-hidden": "true" }, imgs.slice(0, 6).map((src, i) =>
+    h("div.polaroid", { style: { "--r": rot[i % rot.length] + "deg", "--d": (i * 0.6) + "s" } }, h("img", { src, alt: "" }))))
+}
+
 function renderWho() {
   setLang(deviceLang, false)
   clear(app).append(
+    familyLayer("who"),
     h("div.curtain"),
     langSwitch(),
     h("div.who",
       h("h1", t("k.who")),
       h("div.kids", state.children.map((c) =>
         h("button.kid", { style: { "--kc": c.color || pastel(c.name) }, onclick: () => selectChild(c) },
-          h("div.face", c.emoji || "🙂"),
+          h("div.face" + (c.photo ? ".photo" : ""), avatar(c)),
           h("div.kname", c.name),
         ),
       )),
@@ -154,6 +169,7 @@ function renderHome() {
   el.grid = h("div.grid")
   el.closed = h("div")
   clear(app).append(
+    familyLayer("home"),
     h("div.curtain"),
     h("header.top",
       h("div.marquee", appTitle()),
@@ -161,7 +177,7 @@ function renderHome() {
       h("div.spacer"),
       el.status,
       langSwitch(true),
-      h("div.who-btn", { title: child.name, style: { background: child.color || pastel(child.name) } }, child.emoji || "🙂"),
+      h("div.who-btn" + (child.photo ? ".photo" : ""), { title: child.name, style: { background: child.color || pastel(child.name) } }, avatar(child)),
       lockButton(),
     ),
     el.programs,
@@ -213,6 +229,7 @@ function closedScreen(st) {
     minutes: ["⏰", t("k.minutes_title"), t("k.minutes_text")],
   }[st.reason] || ["🎪", t("k.closed"), ""]
   return h("div.closed",
+    familyLayer("closed"),
     h("div.big", msg[0]),
     h("h2", msg[1]),
     h("p", msg[2]),

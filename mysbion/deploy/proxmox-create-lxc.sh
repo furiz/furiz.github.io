@@ -22,8 +22,11 @@ command -v pct >/dev/null || { echo "Kör skriptet på Proxmox-värden (pct sakn
 
 echo "==> Hämtar senaste Debian-mallen"
 pveam update >/dev/null
-TEMPLATE="$(pveam available --section system | awk '/debian-(13|12)-standard/ {print $2}' | sort -V | tail -1)"
-[ -n "$TEMPLATE" ] || { echo "Hittade ingen Debian-mall."; exit 1; }
+# Välj mall för värdens arkitektur (amd64/arm64) – Proxmox listar båda.
+ARCH="$(dpkg --print-architecture)"
+TEMPLATE="$(pveam available --section system | awk '{print $2}' | grep -E "^debian-(13|12)-standard_.*_${ARCH}\.tar\.(zst|gz|xz)$" | sort -V | tail -1)"
+[ -n "$TEMPLATE" ] || { echo "Hittade ingen Debian-mall för $ARCH."; exit 1; }
+echo "==> Värden är $ARCH, använder $TEMPLATE"
 if ! pveam list "$TEMPLATE_STORAGE" | grep -q "$TEMPLATE"; then
   pveam download "$TEMPLATE_STORAGE" "$TEMPLATE"
 fi

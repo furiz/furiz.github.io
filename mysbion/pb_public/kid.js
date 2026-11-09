@@ -43,7 +43,7 @@ let current = ""                      // "" = allt, "fav" = favoriter, annars pr
 let feed = null                       // { status, videos }
 let player = null                     // aktiv spelare (objekt nedan)
 let refreshTimer = null
-const MAX_OVERRUN = 600                // högst 10 min extra när tiden tar slut mitt i en film
+const WARN_SECONDS = 300               // nedräkning visas när 5 min återstår av dagens tid
 let deviceLang = getLang()             // språk innan ett barn valts (sparas på enheten)
 
 // ------------------------------------------------------------------ API ---
@@ -255,7 +255,7 @@ function renderGrid() {
       onclick: () => onCard(v),
     },
       h("img.thumb", { src: thumb(v.yt), alt: "", loading: i < 9 ? "eager" : "lazy" }),
-      v.locked ? h("div.badge", v.locked === "seen" ? t("k.badge_seen") : v.locked === "long" ? t("k.badge_long") : t("k.badge_fast")) : null,
+      v.locked ? h("div.badge", v.locked === "seen" ? t("k.badge_seen") : t("k.badge_fast")) : null,
       heart,
       h("div.play"),
       h("div.title", v.title),
@@ -275,7 +275,6 @@ async function toggleFav(v, btn) {
 function onCard(v) {
   if (v.locked === "seen") return toast(t("k.toast_seen"))
   if (v.locked === "fast") return toast(t("k.toast_fast"))
-  if (v.locked === "long") return toast(t("k.toast_long"))
   if (feed && !feed.status.open) return
   openPlayer(v)
 }
@@ -299,7 +298,7 @@ function loadYT() {
 function openPlayer(v) {
   const P = {
     video: v, session: null, yt: null, started: false, playing: false, ended: false,
-    watched: 0, reported: 0, duration: 0, finishCurrent: true, stopAfter: false, timer: null, fadeTimer: null,
+    watched: 0, reported: 0, duration: 0, stopAfter: false, timer: null, fadeTimer: null,
   }
   player = P
 
@@ -315,10 +314,11 @@ function openPlayer(v) {
     pauseBtn,
     h("div.progress", bar),
   )
-  const frame = h("div.frame", holder, shield, cover, controls)
+  const countdown = h("div.countdown.hidden", { "aria-live": "polite" })
+  const frame = h("div.frame", holder, shield, cover, controls, countdown)
   const root = h("div.player", frame)
   document.body.append(root)
-  P.root = root; P.pauseBtn = pauseBtn; P.cover = cover; P.shield = shield; P.controls = controls; P.bar = bar; P.frame = frame
+  P.root = root; P.pauseBtn = pauseBtn; P.cover = cover; P.shield = shield; P.controls = controls; P.bar = bar; P.frame = frame; P.countdown = countdown
 
   shield.addEventListener("click", () => showControls())
 
@@ -346,12 +346,12 @@ function openPlayer(v) {
   api("POST", "/api/bion/start", { child: child.id, video: v.id }).then((r) => {
     if (player !== P) return
     P.session = r.session
-    P.finishCurrent = r.finish_current !== false
     P.status = r.status
+    P.statusAt = P.watched
   }).catch((e) => {
     if (player !== P) return
     destroyPlayer()
-    const msg = { seen: t("k.toast_seen"), fast: t("k.toast_fast"), long: t("k.toast_long") }[e.code]
+    const msg = { seen: t("k.toast_seen"), fast: t("k.toast_fast") }[e.code]
     toast(msg || t("k.toast_closed"))
     loadFeed(true)
   })
@@ -395,30 +395,42 @@ function tick(P) {
       if (d > 0) P.bar.style.width = Math.min(100, (t / d) * 100) + "%"
     } catch {}
     if (P.watched - P.reported >= 15) report(P)
-    // Tiden tog slut mitt i en film?
-    const st = P.status
-    if (st && st.seconds_left !== null && st.seconds_left !== undefined) {
-      const left = st.seconds_left - (P.watched - (P.statusAt || 0))
-      // Tiden slut: stoppa direkt, eller (om "spela klart" är på) senast 10 min efter.
-      if (left <= 0 && (!P.finishCurrent || left <= -MAX_OVERRUN) && !P.stopAfter) {
-        P.stopAfter = true
-        try { P.yt.pauseVideo() } catch {}
-        report(P)
-        showEnd(P, "time")
-      }
+  }
+  // Dagens tid räknas över alla filmer och skärmar (servern skickar hur mycket som är kvar).
+  const st = P.status || (feed && feed.status)
+  if (st && st.seconds_left !== null && st.seconds_left !== undefined) {
+    const left = st.seconds_left - (P.watched - (P.statusAt || 0))
+    updateCountdown(P, left)
+    if (left <= 0 && !P.stopAfter) {
+      P.stopAfter = true
+      try { P.yt.pauseVideo() } catch {}
+      report(P)
+      showEnd(P, "time")
     }
   }
+}
+
+// Nedräkning ovanpå filmen de sista 5 minuterna.
+function updateCountdown(P, left) {
+  const el = P.countdown
+  if (!el) return
+  if (left > WARN_SECONDS || P.stopAfter) { el.classList.add("hidden"); return }
+  const s = Math.max(0, Math.ceil(left))
+  el.textContent = "⏰ " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + " " + t("k.time_left")
+  el.classList.remove("hidden")
+  el.classList.toggle("urgent", s <= 60)
 }
 
 async function report(P, completed, keepalive) {
   if (!P.session) return
   P.reported = P.watched
+  const sent = P.watched
   try {
     const r = await api("POST", "/api/bion/progress", {
-      session: P.session, seconds: P.watched, completed: !!completed, duration: P.duration || undefined,
+      session: P.session, seconds: sent, completed: !!completed, duration: P.duration || undefined,
     }, { keepalive: !!keepalive })
     P.status = r.status
-    P.statusAt = P.watched
+    P.statusAt = sent
   } catch {}
 }
 

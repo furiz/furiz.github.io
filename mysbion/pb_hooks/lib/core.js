@@ -6,15 +6,6 @@ const YT = require(`${__hooks}/lib/yt.js`)
 
 // ---------------------------------------------------------------- status --
 
-// En film får inte startas om den inte ryms i dagens återstående tid (+3 min marginal).
-// Längden är känd när den hämtats via YouTube-API:t eller när filmen spelats en gång.
-const LONG_GRACE = 180
-function tooLong(video, st) {
-  if (st.seconds_left === null || st.seconds_left === undefined) return false
-  const d = video.getInt("duration")
-  return d > 0 && d > st.seconds_left + LONG_GRACE
-}
-
 function ticketSeconds(settings) {
   const n = settings ? settings.getInt("ticket_seconds") : 0
   return n > 0 ? n : 20
@@ -185,7 +176,6 @@ function feed(child, settings, opts) {
     let locked = null
     if (noRepeat && st.watched[v.id]) locked = "seen"
     else if (isFast && st.fast_blocked) locked = "fast"
-    else if (tooLong(v, st)) locked = "long"
     if (locked && !opts.favorites) continue // dolda i vanliga flödet, gråa under favoriter
 
     let score = U.hash(seed + v.id)
@@ -260,7 +250,6 @@ function startSession(auth, childId, videoId) {
   if (!st.open) throw httpError(403, st.reason, "Bion är stängd")
   if ((settings ? settings.getBool("no_repeat") : true) && st.watched[video.id]) throw httpError(409, "seen", "Redan sett idag")
   if (isFast && st.fast_blocked) throw httpError(409, "fast", "Snabba program är slut för idag")
-  if (tooLong(video, st)) throw httpError(409, "long", "Filmen är för lång för tiden som är kvar")
 
   const col = $app.findCollectionByNameOrId("sessions")
   const s = new Record(col)
@@ -274,7 +263,7 @@ function startSession(auth, childId, videoId) {
   s.set("completed", false)
   $app.save(s)
 
-  return { session: s.id, status: publicStatus(st), finish_current: settings ? settings.getBool("finish_current") : true }
+  return { session: s.id, status: publicStatus(st) }
 }
 
 function progress(auth, sessionId, seconds, completed, duration) {

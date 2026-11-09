@@ -126,6 +126,18 @@ routerAdd("POST", "/api/bion/add", (e) => {
   })
 }, $apis.requireAuth("users"))
 
+// Nollställ dagens biljetter/minuter/"sett idag" för ett barn (statistiken behålls).
+routerAdd("POST", "/api/bion/reset", (e) => {
+  const U = require(`${__hooks}/lib/util.js`)
+  const C = require(`${__hooks}/lib/core.js`)
+  return U.handle(e, () => {
+    const child = $app.findRecordById("children", U.str(U.body(e).child))
+    child.set("reset_at", U.nowIso())
+    $app.save(child)
+    return { status: C.publicStatus(C.childStatus(child, U.settings())) }
+  })
+}, $apis.requireAuth("users"))
+
 routerAdd("GET", "/api/bion/stats", (e) => {
   const U = require(`${__hooks}/lib/util.js`)
   const C = require(`${__hooks}/lib/core.js`)

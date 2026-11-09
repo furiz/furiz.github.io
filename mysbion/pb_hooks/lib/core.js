@@ -16,7 +16,15 @@ function ticketSeconds(settings) {
 function childStatus(child, settings) {
   const day = U.today()
   const tSec = ticketSeconds(settings)
-  const rows = $app.findRecordsByFilter("sessions", "child = {:c} && day = {:d}", "", 0, 0, { c: child.id, d: day })
+  // "Nollställ idag": räkna bara visningar efter nollställningen (statistiken behålls).
+  let filter = "child = {:c} && day = {:d}"
+  const params = { c: child.id, d: day }
+  const reset = child.getDateTime("reset_at")
+  if (reset && !reset.isZero() && U.dayString(new Date(reset.unix() * 1000)) === day) {
+    filter += " && created >= {:r}"
+    params.r = reset.string()
+  }
+  const rows = $app.findRecordsByFilter("sessions", filter, "", 0, 0, params)
   let used = 0, seconds = 0, fastUsed = 0
   const watched = {}
   for (const r of rows) {

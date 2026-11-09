@@ -286,6 +286,12 @@ async function viewOverview() {
             td.tickets_total ? t("o.tickets_of", { used: td.tickets_used, total: td.tickets_total }) : t("o.films", { n: td.tickets_used }),
             td.minutes_total ? t("o.max", { n: td.minutes_total }) : "",
             td.open ? "" : t("o.closed", { why: why[td.reason] || td.reason })),
+          h("button.btn.small.reset", { onclick: async (ev) => {
+            if (!confirm(t("o.reset_confirm", { name: c.name }))) return
+            ev.target.disabled = true
+            try { await api("POST", "/api/bion/reset", { child: c.id }); toast(t("o.reset_done", { name: c.name })); renderTab() }
+            catch (e) { toast(errText(e)); ev.target.disabled = false }
+          } }, t("o.reset")),
         ),
       )
     }), h("div.kpi", h("div.face", { style: { background: "var(--gold)" } }, "📅"), h("div", h("div", t("o.week")), h("div.big", fmtMin(totalWeek)), h("div.small.muted", t("o.all_kids"))))),

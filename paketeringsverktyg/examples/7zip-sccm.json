@@ -1,0 +1,26 @@
+{
+  "Platform": "SCCM",
+  "SccmObjectType": "Application",
+  "SourcePath": "\\\\fileserver01.contoso.local\\Inkommande\\7-Zip\\24.08\\7z2408-x64.msi",
+  "Name": "7-Zip",
+  "Publisher": "Igor Pavlov",
+  "Version": "24.08",
+  "Description": "Filarkiverare för zip, 7z m.fl.",
+  "Owner": "IT-avdelningen",
+  "ChangeReference": "CHG-2026-0142",
+  "InstallCommand": "msiexec.exe /i \"7z2408-x64.msi\" /qn /norestart /l*v \"%WINDIR%\\Logs\\Software\\7-Zip_install.log\"",
+  "UninstallCommand": "msiexec.exe /x {23170F69-40C1-2702-2408-000001000000} /qn /norestart",
+  "InstallContext": "System",
+  "RestartBehavior": "BasedOnReturnCode",
+  "MaxRuntimeMinutes": 30,
+  "Detection": {
+    "Type": "MsiProductCode",
+    "ProductCode": "{23170F69-40C1-2702-2408-000001000000}"
+  },
+  "Target": {
+    "CollectionName": "PILOT - Windows 11 klienter",
+    "Intent": "Available",
+    "AvailableTime": "2026-11-16T08:00:00"
+  },
+  "TestedConfirmed": true
+}

@@ -39,7 +39,7 @@ Set-StrictMode -Version Latest
 
 if (-not $SettingsPath) { $SettingsPath = Join-Path $PSScriptRoot 'config\settings.json' }
 
-foreach ($m in 'Audit', 'Installer', 'Core', 'Sccm', 'Intune') {
+foreach ($m in 'Audit', 'Installer', 'Core', 'Winget', 'Sccm', 'Intune') {
     Import-Module (Join-Path $PSScriptRoot "modules\PaketWizard.$m.psm1") -Force -DisableNameChecking -Global
 }
 

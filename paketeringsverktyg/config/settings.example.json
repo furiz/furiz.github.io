@@ -10,7 +10,9 @@
     "SiteCode": "PS1",
     "ProviderMachineName": "sccm01.contoso.local",
     "ContentRoot": "\\\\fileserver01.contoso.local\\Sources$\\Applications",
-    "DistributionPointGroups": [ "Alla distributionspunkter" ],
+    "DistributionPointGroups": [
+      "Alla distributionspunkter"
+    ],
     "EstimatedRuntimeMinutes": 15,
     "BlockedCollections": [
       "All Systems",
@@ -45,6 +47,24 @@
       "Port": 6514,
       "UseTls": true,
       "AppName": "PaketWizard"
+    }
+  },
+  "Baseline": {
+    "CatalogPath": "config\\thirdparty-catalog.json",
+    "StagingFolder": "%PROGRAMDATA%\\PaketWizard\\Baseline\\Staging",
+    "ReportFolder": "\\\\fileserver01.contoso.local\\PaketWizard$\\Rapporter",
+    "WingetRepository": "microsoft/winget-pkgs",
+    "WingetBranch": "master",
+    "GitHubTokenEnvVar": "PW_GITHUB_TOKEN",
+    "ChangeReference": "STD-0001 Standardändring: uppdatering av tredjepartsprodukt enligt baslinje",
+    "AutoApprove": false,
+    "AutoCreateNew": false,
+    "RequiredDeadlineDays": 3,
+    "RetainVersions": 2,
+    "DeleteContentOnPrune": true,
+    "Unattended": {
+      "IntuneClientId": "",
+      "IntuneCertificateThumbprint": ""
     }
   }
 }

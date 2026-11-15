@@ -82,13 +82,36 @@ function Connect-PwIntune {
         [Parameter(Mandatory)][string]$TenantId,
         [string]$ClientId,
         [string]$ApiVersion = 'beta',
-        [switch]$UseDeviceCode
+        [switch]$UseDeviceCode,
+        # Endast för schemalagda baslinjejobb: app-only med certifikat (ingen hemlighet)
+        [string]$CertificateThumbprint
     )
     if (-not (Get-Module -ListAvailable -Name Microsoft.Graph.Authentication)) {
         throw "PowerShell-modulen Microsoft.Graph.Authentication saknas. Installera med: Install-Module Microsoft.Graph.Authentication -Scope CurrentUser"
     }
     Import-Module Microsoft.Graph.Authentication -ErrorAction Stop
     $script:ApiVersion = $ApiVersion
+
+    if ($CertificateThumbprint) {
+        if (-not $ClientId) { throw 'App-only-inloggning kräver ClientId.' }
+        Connect-MgGraph -TenantId $TenantId -ClientId $ClientId -CertificateThumbprint $CertificateThumbprint -ContextScope Process -NoWelcome -ErrorAction Stop | Out-Null
+        $ctx = Get-MgContext
+        if (-not $ctx -or $ctx.AuthType -ne 'AppOnly') { throw 'App-only-inloggningen misslyckades.' }
+        $canRead = $true
+        try { Invoke-PwGraph -Method GET -Path ("deviceAppManagement/mobileApps?`$top=1&`$select=id") | Out-Null } catch { $canRead = $false }
+        $script:Connected = [pscustomobject]@{
+            Upn         = ('app:{0} ({1})' -f $ctx.AppName, $ctx.ClientId)
+            DisplayName = $ctx.AppName
+            ObjectId    = $null
+            TenantId    = $ctx.TenantId
+            ClientId    = $ctx.ClientId
+            Scopes      = @($ctx.Scopes)
+            Roles       = @('Applikationsbehörighet: ' + (@($ctx.Scopes) -join ', '))
+            CanReadApps = $canRead
+            AppOnly     = $true
+        }
+        return $script:Connected
+    }
 
     $p = @{ TenantId = $TenantId; Scopes = $script:Scopes; ContextScope = 'Process'; NoWelcome = $true; ErrorAction = 'Stop' }
     if ($ClientId) { $p.ClientId = $ClientId }
@@ -120,6 +143,7 @@ function Connect-PwIntune {
         Scopes      = @($ctx.Scopes)
         Roles       = $roles
         CanReadApps = $canRead
+        AppOnly     = $false
     }
     return $script:Connected
 }
@@ -509,6 +533,110 @@ function Remove-PwIntuneApp {
     Invoke-PwGraph -Method DELETE -Path "deviceAppManagement/mobileApps/$AppId" | Out-Null
 }
 
-Export-ModuleMember -Function Connect-PwIntune, Disconnect-PwIntune, Invoke-PwGraph, Find-PwEntraGroup, Test-PwIntuneAppExists,
+#region Livscykel för baslinjeappar
+
+function Get-PwPropValue {
+    param($Object, [string]$Name)
+    if ($null -eq $Object) { return $null }
+    if ($Object -is [System.Collections.IDictionary]) { if ($Object.Contains($Name)) { return $Object[$Name] } else { return $null } }
+    $p = $Object.PSObject.Properties[$Name]
+    if ($p) { return $p.Value }
+    return $null
+}
+
+function Get-PwIntuneAppVersions {
+    <#
+    .SYNOPSIS
+        Hittar alla versioner av en baslinjeapp (Win32) via namnkonventionen "<Prefix> <version>".
+        Returnerar nyaste först.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$NamePrefix)
+    $rx = '^' + [regex]::Escape($NamePrefix) + ' (\d[\w\.\-]*)$'
+    $uri = "deviceAppManagement/mobileApps?`$filter=isof('microsoft.graph.win32LobApp')&`$select=id,displayName,displayVersion,notes,createdDateTime"
+    $all = New-Object System.Collections.Generic.List[object]
+    while ($uri) {
+        $r = Invoke-PwGraph -Method GET -Path $uri
+        foreach ($a in @($r.value)) { $all.Add($a) }
+        $uri = Get-PwPropValue $r '@odata.nextLink'
+    }
+    $list = foreach ($a in $all) {
+        $m = [regex]::Match([string]$a.displayName, $rx)
+        if (-not $m.Success) { continue }
+        [pscustomobject]@{ Name = $a.displayName; Version = $m.Groups[1].Value; Id = $a.id; Created = $a.createdDateTime }
+    }
+    return @($list | Sort-Object -Property @{ Expression = { ConvertTo-PwVersionKey $_.Version } } -Descending)
+}
+
+function Get-PwIntuneAssignments {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$AppId)
+    $r = Invoke-PwGraph -Method GET -Path "deviceAppManagement/mobileApps/$AppId/assignments"
+    return @(@($r.value) | ForEach-Object {
+        $t = $_.target
+        [pscustomobject]@{
+            Intent     = $_.intent
+            TargetType = (Get-PwPropValue $t '@odata.type')
+            GroupId    = (Get-PwPropValue $t 'groupId')
+            FilterId   = (Get-PwPropValue $t 'deviceAndAppManagementAssignmentFilterId')
+            FilterType = (Get-PwPropValue $t 'deviceAndAppManagementAssignmentFilterType')
+        }
+    })
+}
+
+function Set-PwIntuneAssignments {
+    <#
+    .SYNOPSIS
+        Ersätter en apps tilldelningar. Används för att flytta tilldelningar från föregående version
+        (inklusive exkluderingar och filter). Tom lista tar bort alla tilldelningar.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$AppId,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Assignments,
+        [int]$RequiredDeadlineDays = 3
+    )
+    $now = Get-Date
+    $list = foreach ($a in $Assignments) {
+        $target = [ordered]@{ '@odata.type' = $a.TargetType }
+        if ($a.GroupId) { $target.groupId = $a.GroupId }
+        if ($a.FilterId) {
+            $target.deviceAndAppManagementAssignmentFilterId = $a.FilterId
+            $target.deviceAndAppManagementAssignmentFilterType = $a.FilterType
+        }
+        $settings = $null
+        if ($a.TargetType -ne '#microsoft.graph.exclusionGroupAssignmentTarget') {
+            $its = $null
+            if ($a.Intent -eq 'required') {
+                $its = [ordered]@{ useLocalTime = $true; startDateTime = $now.ToString('yyyy-MM-ddTHH:mm:ss'); deadlineDateTime = $now.AddDays($RequiredDeadlineDays).ToString('yyyy-MM-ddTHH:mm:ss') }
+            }
+            $settings = [ordered]@{
+                '@odata.type'                = '#microsoft.graph.win32LobAppAssignmentSettings'
+                notifications                = 'showReboot'
+                deliveryOptimizationPriority = 'notConfigured'
+                restartSettings              = $null
+                installTimeSettings          = $its
+            }
+        }
+        [ordered]@{ '@odata.type' = '#microsoft.graph.mobileAppAssignment'; intent = $a.Intent; target = $target; settings = $settings }
+    }
+    Invoke-PwGraph -Method POST -Path "deviceAppManagement/mobileApps/$AppId/assign" -Body @{ mobileAppAssignments = @($list) } | Out-Null
+}
+
+function Set-PwIntuneSupersedence {
+    <# Låter appen ersätta (uppgradera) en äldre version. Tom OldAppId tar bort alla relationer. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$AppId, [string]$OldAppId)
+    $rel = @()
+    if ($OldAppId) {
+        $rel = @([ordered]@{ '@odata.type' = '#microsoft.graph.mobileAppSupersedence'; targetId = $OldAppId; supersedenceType = 'update' })
+    }
+    Invoke-PwGraph -Method POST -Path "deviceAppManagement/mobileApps/$AppId/updateRelationships" -Body @{ relationships = $rel } | Out-Null
+}
+
+#endregion
+
+Export-ModuleMember -Function Get-PwIntuneAppVersions, Get-PwIntuneAssignments, Set-PwIntuneAssignments, Set-PwIntuneSupersedence,
+    Connect-PwIntune, Disconnect-PwIntune, Invoke-PwGraph, Find-PwEntraGroup, Test-PwIntuneAppExists,
     New-PwIntuneWinPackage, Get-PwIntuneWinMetadata, ConvertTo-PwIntuneDetectionRule, New-PwIntuneAppBody, New-PwIntuneWin32App,
     Set-PwIntuneAssignment, Remove-PwIntuneApp

@@ -1,0 +1,85 @@
+{
+  "_kommentar": "Produktkatalog för baslinjemodulen. DisplayName är namnprefixet i SCCM/Intune ('<DisplayName> <version>') och får inte ändras när appen väl finns. Standardvärden i Defaults slås ihop med varje produkt (ytligt: ett objekt som Installer ersätts helt). Verifiera kommandon, detektering och signaturer i labbmiljö innan Enabled sätts till true.",
+  "Defaults": {
+    "Enabled": false,
+    "Platforms": [ "SCCM" ],
+    "Owner": "IT-avdelningen",
+    "InstallContext": "System",
+    "RestartBehavior": "Suppress",
+    "MaxRuntimeMinutes": 30,
+    "RetainVersions": 2,
+    "Installer": { "Architecture": "x64", "Scope": "machine", "InstallerTypes": [ "msi", "wix" ], "Locales": [ "sv-SE", "en-US" ] }
+  },
+  "Products": [
+    {
+      "Id": "chrome",
+      "WingetId": "Google.Chrome",
+      "DisplayName": "Google Chrome",
+      "Publisher": "Google LLC",
+      "Description": "Webbläsare från Google.",
+      "Platforms": [ "SCCM", "Intune" ],
+      "ExpectedSigner": "Google LLC",
+      "Detection": { "Type": "File", "Path": "%ProgramFiles%\\Google\\Chrome\\Application", "FileOrFolder": "chrome.exe" },
+      "InitialTargets": {
+        "Sccm": [ { "CollectionName": "APP - Google Chrome", "Intent": "Required" } ],
+        "Intune": [ { "GroupId": "00000000-0000-0000-0000-000000000000", "GroupName": "SG-Intune-App-Chrome", "Intent": "Required" } ]
+      }
+    },
+    {
+      "Id": "adobereader",
+      "WingetId": "Adobe.Acrobat.Reader.64-bit",
+      "DisplayName": "Adobe Acrobat Reader",
+      "Publisher": "Adobe Inc.",
+      "Description": "Läsare för PDF-dokument.",
+      "ExpectedSigner": "Adobe Inc.",
+      "Installer": { "Architecture": "x64", "Scope": "machine", "InstallerTypes": [ "exe", "burn" ], "Locales": [ "sv-SE", "en-US" ] },
+      "InstallCommand": "\"{File}\" /sAll /rs /msi EULA_ACCEPT=YES",
+      "UninstallCommand": "msiexec.exe /x {ProductCode} /qn /norestart",
+      "Detection": { "Type": "File", "Path": "%ProgramFiles%\\Adobe\\Acrobat DC\\Acrobat", "FileOrFolder": "Acrobat.exe" },
+      "MaxRuntimeMinutes": 60,
+      "_kommentar": "Kräver att winget-manifestet anger ProductCode (för avinstallationen). Adobes egen uppdaterare bör stängas av via policy när winget sköter uppdateringarna."
+    },
+    {
+      "Id": "firefox",
+      "WingetId": "Mozilla.Firefox",
+      "DisplayName": "Mozilla Firefox",
+      "Publisher": "Mozilla",
+      "Description": "Webbläsare från Mozilla.",
+      "ExpectedSigner": "Mozilla Corporation",
+      "Installer": { "Architecture": "x64", "Scope": "machine", "InstallerTypes": [ "nullsoft", "exe" ], "Locales": [ "sv-SE", "en-US" ] },
+      "InstallCommand": "\"{File}\" /S /PreventRebootRequired=true",
+      "UninstallCommand": "\"%ProgramFiles%\\Mozilla Firefox\\uninstall\\helper.exe\" /S",
+      "Detection": { "Type": "File", "Path": "%ProgramFiles%\\Mozilla Firefox", "FileOrFolder": "firefox.exe" }
+    },
+    {
+      "Id": "7zip",
+      "WingetId": "7zip.7zip",
+      "DisplayName": "7-Zip",
+      "Publisher": "Igor Pavlov",
+      "Description": "Filarkiverare för zip, 7z m.fl.",
+      "Detection": { "Type": "File", "Path": "%ProgramFiles%\\7-Zip", "FileOrFolder": "7z.exe" },
+      "_kommentar": "Installationsfilen är inte alltid Authenticode-signerad, därför saknas ExpectedSigner. SHA-256 kontrolleras alltid mot winget-manifestet."
+    },
+    {
+      "Id": "notepadpp",
+      "WingetId": "Notepad++.Notepad++",
+      "DisplayName": "Notepad++",
+      "Publisher": "Notepad++ Team",
+      "Description": "Textredigerare.",
+      "ExpectedSigner": "Notepad++",
+      "Installer": { "Architecture": "x64", "Scope": "machine", "InstallerTypes": [ "nullsoft" ], "Locales": [] },
+      "InstallCommand": "\"{File}\" /S",
+      "UninstallCommand": "\"%ProgramFiles%\\Notepad++\\uninstall.exe\" /S",
+      "Detection": { "Type": "File", "Path": "%ProgramFiles%\\Notepad++", "FileOrFolder": "notepad++.exe" }
+    },
+    {
+      "Id": "vlc",
+      "WingetId": "VideoLAN.VLC",
+      "DisplayName": "VLC media player",
+      "Publisher": "VideoLAN",
+      "Description": "Mediaspelare.",
+      "ExpectedSigner": "VideoLAN",
+      "Detection": { "Type": "File", "Path": "%ProgramFiles%\\VideoLAN\\VLC", "FileOrFolder": "vlc.exe" }
+    }
+  ]
+}

@@ -88,6 +88,10 @@ function New-PwJob {
         TestedConfirmed   = $false
         RollbackOnFailure = $true
         Installer         = $null
+        SkipAssignment    = $false   # Baslinjemodulen sköter utskick/tilldelning själv
+        CatalogId         = ''       # Satt för appar som underhålls av baslinjemodulen
+        Automated         = $false   # Skapad av automatiserat baslinjejobb
+        Verification      = $null    # Hur paketet verifierats vid automatiska jobb
     }
 }
 
@@ -171,7 +175,7 @@ function Test-PwJob {
         }
     }
 
-    if ($all -or $Step -eq 'Target') {
+    if (($all -or $Step -eq 'Target') -and -not $Job.SkipAssignment) {
         $t = $Job.Target
         if ($t.Intent -notin 'Available', 'Required') { $e.Add('Välj om appen ska vara Tillgänglig eller Obligatorisk.') }
         if ($Job.Platform -eq 'SCCM') {
@@ -199,7 +203,7 @@ function Test-PwJob {
     }
 
     if ($all -or $Step -eq 'Summary') {
-        if ((Get-PwSetting $Settings 'General.RequireTestConfirmation' $true) -and -not $Job.TestedConfirmed) {
+        if ((Get-PwSetting $Settings 'General.RequireTestConfirmation' $true) -and -not $Job.TestedConfirmed -and -not $Job.Automated) {
             $e.Add('Bekräfta att installationen är testad på en testdator innan utskick.')
         }
     }
@@ -247,6 +251,10 @@ function Get-PwJobSummary {
             deadlineTime  = $(if ($Job.Target.DeadlineTime) { ([datetime]$Job.Target.DeadlineTime).ToString('o') } else { $null })
         }
         testedConfirmed = [bool]$Job.TestedConfirmed
+        automated       = [bool]$Job.Automated
+        catalogId       = $Job.CatalogId
+        verification    = $Job.Verification
+        skipAssignment  = [bool]$Job.SkipAssignment
     }
 }
 
@@ -293,7 +301,10 @@ function Invoke-PwJob {
     $who = $actor.windowsAccount
     if ($platform -eq 'Intune' -and $actor.cloudUpn) { $who = $actor.cloudUpn }
     $stamp = (Get-Date).ToString('yyyy-MM-dd HH:mm')
-    $comment = "Skapad via PaketWizard $script:ToolVersion av $who $stamp. Ärende: $($Job.ChangeReference). Korrelations-ID: $correlationId"
+    $how = 'via PaketWizard'
+    if ($Job.Automated) { $how = 'automatiskt av PaketWizard Baslinje' }
+    $comment = "Skapad $how $script:ToolVersion av $who $stamp. Ärende: $($Job.ChangeReference). Korrelations-ID: $correlationId"
+    if ($Job.CatalogId) { $comment += " [PW:$($Job.CatalogId)]" }
 
     $result = [ordered]@{
         CorrelationId = $correlationId
@@ -387,7 +398,10 @@ function Invoke-PwJob {
             }
 
             $collection = $Job.Target.CollectionName
-            if ($objType -eq 'Application') {
+            if ($Job.SkipAssignment) {
+                # Utskick hanteras av anroparen (baslinjemodulen)
+            }
+            elseif ($objType -eq 'Application') {
                 & $step 'SCCM.Application.Deploy' "Skapar distribution mot '$collection' ($($Job.Target.Intent))..." 85 ([ordered]@{ application = $Job.Name; collection = $collection; intent = $Job.Target.Intent }) {
                     New-PwSccmApplicationDeployment -Job $Job
                 } { param($o) Remove-PwSccmObject -ObjectType ApplicationDeployment -Name $Job.Name -CollectionName $collection } | Out-Null
@@ -450,9 +464,11 @@ function Invoke-PwJob {
                 $appIdForAssign = $null
                 if ($appInfo) { $appIdForAssign = $appInfo.appId }
 
+                if (-not $Job.SkipAssignment) {
                 & $step 'Intune.Win32App.Assign' "Tilldelar gruppen '$($Job.Target.GroupName)' ($($Job.Target.Intent))..." 90 ([ordered]@{ appId = $appIdForAssign; groupId = $Job.Target.GroupId; groupName = $Job.Target.GroupName; intent = $Job.Target.Intent }) {
                     Set-PwIntuneAssignment -AppId $appIdForAssign -Job $Job
                 } $null | Out-Null
+                }
             }
             finally {
                 if ($work -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }

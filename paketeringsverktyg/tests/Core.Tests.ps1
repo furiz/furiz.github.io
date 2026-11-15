@@ -1,7 +1,7 @@
 ﻿#Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '5.0.0' }
 
 BeforeAll {
-    foreach ($m in 'Audit', 'Installer', 'Core', 'Sccm', 'Intune') {
+    foreach ($m in 'Audit', 'Installer', 'Core', 'Winget', 'Sccm', 'Intune', 'Baseline') {
         Import-Module (Join-Path $PSScriptRoot "..\modules\PaketWizard.$m.psm1") -Force -DisableNameChecking -Global
     }
     $script:settings = Get-Content (Join-Path $PSScriptRoot '..\config\settings.example.json') -Raw | ConvertFrom-Json

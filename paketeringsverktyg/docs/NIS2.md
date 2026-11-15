@@ -17,6 +17,8 @@ Det här dokumentet beskriver hur PaketWizards revisionsloggning stöder kraven 
 | **Säkerhet i leveranskedjan** (21.2 d) | SHA-256 av installationsfilen och av varje fil i paketkällan, samt Authenticode-signaturens status och utfärdare, loggas. Användaren varnas för osignerade filer. |
 | **Incidenthantering och rapportering** (21.2 b, art. 23) | Strukturerade JSON-händelser och korrelations-ID gör det snabbt att avgöra vad som distribuerats, till vem och av vem. Det behövs för tidig varning inom 24 h och incidentanmälan inom 72 h. `Get-PaketWizardAuditReport.ps1` ger en sammanställning. |
 | **Skydd mot misstag med stor påverkan** | Spärrade collections (All Systems m.fl.), valfria tillåtna prefix, bekräftelsedialog, automatisk återställning vid fel, testkörningsläge. |
+| **Sårbarhetshantering och patchning** (21.2 e) | Baslinjemodulen håller tredjepartsprodukter aktuella i SCCM/Intune i takt med winget, och varje lyft baslinje loggas med version, källa, SHA-256 och signatur. Nya datorer får alltid aktuell version. |
+| **Automatiserade ändringar** | Schemalagda körningar loggas med `runMode: Scheduled` och tjänsteidentitet (gMSA eller appregistrering med certifikat). Automatiskt godkännande är avstängt som standard och kopplas till en standardändring. |
 | **Tidssynkronisering** | Alla tider loggas i UTC. Organisationen ansvarar för att klienterna är tidssynkroniserade (domänhierarki/NTP). |
 | **Skydd av känsliga uppgifter i loggar** | Lösenord, tokens, krypteringsnycklar och SAS-signaturer maskeras automatiskt (`[REDACTED]`). |
 

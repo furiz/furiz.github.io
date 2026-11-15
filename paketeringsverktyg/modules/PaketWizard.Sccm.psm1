@@ -355,6 +355,80 @@ function Remove-PwSccmObject {
     } -ArgumentList $ObjectType, $Name, $CollectionName
 }
 
-Export-ModuleMember -Function Connect-PwSccm, Get-PwSccmCollections, Test-PwSccmApplicationExists, Test-PwSccmPackageExists,
+#region Livscykel för baslinjeappar
+
+function Get-PwSccmAppVersions {
+    <#
+    .SYNOPSIS
+        Hittar alla versioner av en baslinjeapp via namnkonventionen "<Prefix> <version>".
+        Returnerar nyaste först.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$NamePrefix)
+    $rx = '^' + [regex]::Escape($NamePrefix) + ' (\d[\w\.\-]*)$'
+    $apps = Invoke-PwInSite { param($p) Get-CMApplication -Name ($p + ' *') -Fast } -ArgumentList $NamePrefix
+    $list = foreach ($a in @($apps)) {
+        if (-not $a) { continue }
+        $m = [regex]::Match([string]$a.LocalizedDisplayName, $rx)
+        if (-not $m.Success) { continue }
+        [pscustomobject]@{
+            Name      = $a.LocalizedDisplayName
+            Version   = $m.Groups[1].Value
+            Id        = $a.CI_ID
+            IsDeployed = [bool]$a.IsDeployed
+            IsRetired = [bool]$a.IsExpired
+        }
+    }
+    return @($list | Sort-Object -Property @{ Expression = { ConvertTo-PwVersionKey $_.Version } } -Descending)
+}
+
+function Get-PwSccmApplicationDeployments {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name)
+    $deps = Invoke-PwInSite { param($n) Get-CMApplicationDeployment -Name $n } -ArgumentList $Name
+    return @(@($deps) | Where-Object { $_ } | ForEach-Object {
+        $intent = 'Available'
+        if ([int]$_.OfferTypeID -eq 0) { $intent = 'Required' }
+        [pscustomobject]@{ CollectionName = $_.CollectionName; Intent = $intent; AssignmentID = $_.AssignmentID }
+    })
+}
+
+function Add-PwSccmSupersedence {
+    <# Låter den nya versionens distributionstyp ersätta den gamlas (uppgradering, ingen avinstallation). #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$NewName, [Parameter(Mandatory)][string]$OldName)
+    Invoke-PwInSite {
+        param($n, $o)
+        $newDt = Get-CMDeploymentType -ApplicationName $n | Select-Object -First 1
+        $oldDt = Get-CMDeploymentType -ApplicationName $o | Select-Object -First 1
+        if (-not $newDt -or -not $oldDt) { throw "Hittade inte distributionstyper för '$n' eller '$o'." }
+        Add-CMDeploymentTypeSupersedence -SupersedingDeploymentType $newDt -SupersededDeploymentType $oldDt -IsUninstall $false -ErrorAction Stop | Out-Null
+    } -ArgumentList $NewName, $OldName
+}
+
+function Remove-PwSccmSupersedence {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$NewName, [Parameter(Mandatory)][string]$OldName)
+    Invoke-PwInSite {
+        param($n, $o)
+        $newDt = Get-CMDeploymentType -ApplicationName $n | Select-Object -First 1
+        $oldDt = Get-CMDeploymentType -ApplicationName $o | Select-Object -First 1
+        if ($newDt -and $oldDt) {
+            Remove-CMDeploymentTypeSupersedence -SupersedingDeploymentType $newDt -SupersededDeploymentType $oldDt -Force -ErrorAction Stop | Out-Null
+        }
+    } -ArgumentList $NewName, $OldName
+}
+
+function Suspend-PwSccmApplication {
+    <# Pensionerar (retire) en app. Befintliga installationer påverkas inte. #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Name)
+    Invoke-PwInSite { param($n) Suspend-CMApplication -Name $n -ErrorAction Stop } -ArgumentList $Name
+}
+
+#endregion
+
+Export-ModuleMember -Function Get-PwSccmAppVersions, Get-PwSccmApplicationDeployments, Add-PwSccmSupersedence, Remove-PwSccmSupersedence, Suspend-PwSccmApplication,
+    Connect-PwSccm, Get-PwSccmCollections, Test-PwSccmApplicationExists, Test-PwSccmPackageExists,
     Get-PwSccmContentPath, Copy-PwSccmContent, New-PwSccmApplication, Add-PwSccmDeploymentType, Start-PwSccmDistribution,
     New-PwSccmApplicationDeployment, New-PwSccmPackage, New-PwSccmPackageDeployment, Remove-PwSccmObject, ConvertTo-PwFolderName

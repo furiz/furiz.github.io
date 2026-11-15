@@ -98,6 +98,7 @@ function Get-PwLocalIdentity {
         cloudObjectId  = $null
         tenantId       = $null
         sccmSite       = $null
+        runMode        = 'Interactive'
     }
 }
 
@@ -276,12 +277,14 @@ function Initialize-PwAudit {
 function Set-PwAuditIdentity {
     <# Kompletterar aktören med molnidentitet (Intune) eller SCCM-plats. #>
     [CmdletBinding()]
-    param([string]$CloudUpn, [string]$CloudObjectId, [string]$TenantId, [string]$SccmSite)
+    param([string]$CloudUpn, [string]$CloudObjectId, [string]$TenantId, [string]$SccmSite,
+          [ValidateSet('Interactive','Scheduled','CommandLine')][string]$RunMode)
     if (-not $script:State.Actor) { $script:State.Actor = Get-PwLocalIdentity }
     if ($PSBoundParameters.ContainsKey('CloudUpn'))      { $script:State.Actor.cloudUpn      = $CloudUpn }
     if ($PSBoundParameters.ContainsKey('CloudObjectId')) { $script:State.Actor.cloudObjectId = $CloudObjectId }
     if ($PSBoundParameters.ContainsKey('TenantId'))      { $script:State.Actor.tenantId      = $TenantId }
     if ($PSBoundParameters.ContainsKey('SccmSite'))      { $script:State.Actor.sccmSite      = $SccmSite }
+    if ($PSBoundParameters.ContainsKey('RunMode'))       { $script:State.Actor.runMode       = $RunMode }
 }
 
 function Get-PwAuditActor { return $script:State.Actor }

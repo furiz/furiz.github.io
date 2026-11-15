@@ -7,6 +7,8 @@ PaketWizard är en guide (Windows-program) som låter IT-personal utan djupa fö
 
 Verktyget är **bara ett gränssnitt**. Allt körs med den inloggade administratörens egna behörigheter. Den som inte får skapa appar i SCCM eller Intune kan inte heller göra det via PaketWizard.
 
+Dessutom finns en **baslinjemodul för tredjepartsprodukter** (Chrome, Adobe Reader, Firefox m.fl.) som lyfter SCCM- och Intune-apparna i takt med att winget uppdaterar klienterna. Se [docs/Baslinje.md](docs/Baslinje.md).
+
 Alla åtgärder **loggas** med vem, vad, när, var och resultat i en manipuleringsskyddad revisionslogg som är byggd för att stödja kraven i NIS2 (se [docs/NIS2.md](docs/NIS2.md)).
 
 ---
@@ -116,6 +118,17 @@ Se `examples\` för jobbformatet.
 
 ---
 
+## Baslinje för tredjepartsprodukter
+
+```powershell
+.\Start-PwBaselineUpdate.ps1                 # rapport: nuvarande baslinje mot senaste winget-version
+.\Start-PwBaselineUpdate.ps1 -Select         # välj vilka som ska lyftas (dina behörigheter)
+.\Start-PwBaselineUpdate.ps1 -Apply -DryRun  # visa vad som skulle göras
+.\tools\Register-PwBaselineTask.ps1 -Account 'CONTOSO\gmsa-pwbaseline$'   # daglig körning
+```
+
+Modulen hämtar exakt samma installationsfil som winget (kontrollerad med SHA-256 och signatur), skapar en ny version med detektering *version ≥ baslinjen*, låter den ersätta (supersede) föregående version, flyttar över utskicken och rensar gamla versioner. Konfiguration i `config/thirdparty-catalog.json` (mall: `thirdparty-catalog.example.json`) och avsnittet `Baseline` i `settings.json`. Fullständig beskrivning: [docs/Baslinje.md](docs/Baslinje.md).
+
 ## Revisionslogg
 
 Varje händelse skrivs till tre ställen:
@@ -170,18 +183,21 @@ Dessutom märks själva objekten: SCCM-appens administratörskommentar och Intun
 ```
 paketeringsverktyg/
 ├─ Start-PaketWizard.ps1          Startpunkt (GUI eller -JobFile)
-├─ config/settings.example.json   Mall för inställningar
+├─ Start-PwBaselineUpdate.ps1     Baslinje för tredjepartsprodukter
+├─ config/                        settings.example.json, thirdparty-catalog.example.json
 ├─ modules/
 │  ├─ PaketWizard.Audit.psm1      Revisionslogg (hashkedja, händelselogg, syslog)
 │  ├─ PaketWizard.Core.psm1       Validering, orkestrering, återställning
 │  ├─ PaketWizard.Installer.psm1  Analys av MSI/EXE/PSADT, förslag på kommandon
 │  ├─ PaketWizard.Sccm.psm1       ConfigMgr-cmdlets
-│  └─ PaketWizard.Intune.psm1     Graph: Win32-app, uppladdning, tilldelning
+│  ├─ PaketWizard.Intune.psm1     Graph: Win32-app, uppladdning, tilldelning
+│  ├─ PaketWizard.Winget.psm1     winget-katalogen: versioner, manifest, verifierad nedladdning
+│  └─ PaketWizard.Baseline.psm1   Baslinje: katalog, status, supersedence, rensning
 ├─ ui/MainWindow.xaml, Wizard.ps1 Guiden (WPF)
-├─ tools/                         Händelseloggkälla, loggverifiering, rapport
+├─ tools/                         Händelseloggkälla, loggverifiering, rapport, schemaläggning av baslinjen
 ├─ examples/                      Jobbfiler
 ├─ tests/                         Pester-tester
-└─ docs/NIS2.md                   Hur loggningen stöder NIS2
+└─ docs/                          NIS2.md (loggning), Baslinje.md (tredjepartsprodukter)
 ```
 
 ## Tester
@@ -197,5 +213,5 @@ Testerna täcker hashkedjan (även manipulerade och borttagna rader), maskering 
 
 - Parametrarna till ConfigMgr-cmdletarna kan skilja något mellan konsolversioner. Testa mot er version.
 - MSIX/APPX stöds inte (hanteras som LOB-app i Intune).
-- Beroenden (dependencies), ersättningar (supersedence) och krav (requirements) skapas inte. De läggs till i konsolen vid behov.
+- Guiden skapar inte beroenden (dependencies), ersättningar (supersedence) eller krav (requirements). Baslinjemodulen skapar supersedence automatiskt för katalogprodukter.
 - Intune-appen markeras med `minimumSupportedOperatingSystem = Windows 10 1607`, vilket täcker Windows 11. Styr målgruppen med grupper och filter.

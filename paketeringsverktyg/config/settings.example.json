@@ -1,0 +1,70 @@
+{
+  "General": {
+    "RequireChangeReference": true,
+    "RequireTestConfirmation": true,
+    "RollbackOnFailure": true,
+    "DefaultMaxRuntimeMinutes": 60
+  },
+  "Sccm": {
+    "Enabled": true,
+    "SiteCode": "PS1",
+    "ProviderMachineName": "sccm01.contoso.local",
+    "ContentRoot": "\\\\fileserver01.contoso.local\\Sources$\\Applications",
+    "DistributionPointGroups": [
+      "Alla distributionspunkter"
+    ],
+    "EstimatedRuntimeMinutes": 15,
+    "BlockedCollections": [
+      "All Systems",
+      "All Users",
+      "All Users and User Groups",
+      "All Desktop and Server Clients",
+      "All Unknown Computers",
+      "All Mobile Devices"
+    ],
+    "AllowedCollectionPrefixes": []
+  },
+  "Intune": {
+    "Enabled": true,
+    "TenantId": "contoso.onmicrosoft.com",
+    "ClientId": "",
+    "GraphApiVersion": "beta",
+    "IntuneWinAppUtilPath": "C:\\Tools\\IntuneWinAppUtil\\IntuneWinAppUtil.exe",
+    "WorkFolder": "%LOCALAPPDATA%\\PaketWizard\\work"
+  },
+  "Audit": {
+    "LogPath": "\\\\logserver01.contoso.local\\PaketWizardAudit$",
+    "FallbackLogPath": "%PROGRAMDATA%\\PaketWizard\\Audit",
+    "RequireCentralLog": true,
+    "EventLog": {
+      "Enabled": true,
+      "LogName": "Application",
+      "Source": "PaketWizard"
+    },
+    "Syslog": {
+      "Enabled": false,
+      "Server": "siem.contoso.local",
+      "Port": 6514,
+      "UseTls": true,
+      "AppName": "PaketWizard"
+    }
+  },
+  "Baseline": {
+    "CatalogPath": "config\\thirdparty-catalog.json",
+    "StagingFolder": "%PROGRAMDATA%\\PaketWizard\\Baseline\\Staging",
+    "ReportFolder": "\\\\fileserver01.contoso.local\\PaketWizard$\\Rapporter",
+    "WingetRepository": "microsoft/winget-pkgs",
+    "WingetBranch": "master",
+    "GitHubTokenEnvVar": "PW_GITHUB_TOKEN",
+    "ChangeReference": "STD-0001 Standardändring: uppdatering av tredjepartsprodukt enligt baslinje",
+    "AutoApprove": false,
+    "AutoCreateNew": false,
+    "RequiredDeadlineDays": 3,
+    "RetainVersions": 2,
+    "DeleteContentOnPrune": true,
+    "Unattended": {
+      "IntuneClientId": "",
+      "IntuneCertificateThumbprint": ""
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "Platform": "Intune",
+  "SourcePath": "C:\\Paketering\\NotepadPlusPlus\\8.7\\npp.8.7.Installer.x64.exe",
+  "InstallerType": "EXE",
+  "Name": "Notepad++",
+  "Publisher": "Notepad++ Team",
+  "Version": "8.7",
+  "Description": "Textredigerare för utvecklare och administratörer.",
+  "Owner": "IT-avdelningen",
+  "ChangeReference": "CHG-2026-0143",
+  "InstallCommand": "\"npp.8.7.Installer.x64.exe\" /S",
+  "UninstallCommand": "\"%ProgramFiles%\\Notepad++\\uninstall.exe\" /S",
+  "InstallContext": "System",
+  "RestartBehavior": "Suppress",
+  "MaxRuntimeMinutes": 30,
+  "Detection": {
+    "Type": "File",
+    "Path": "%ProgramFiles%\\Notepad++",
+    "FileOrFolder": "notepad++.exe",
+    "Version": "8.7",
+    "Is64Bit": true
+  },
+  "Target": {
+    "GroupId": "00000000-0000-0000-0000-000000000000",
+    "GroupName": "SG-Intune-Pilot-Enheter",
+    "Intent": "Required",
+    "AvailableTime": "2026-11-16T08:00:00",
+    "DeadlineTime": "2026-11-20T12:00:00"
+  },
+  "TestedConfirmed": true
+}

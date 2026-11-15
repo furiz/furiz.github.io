@@ -1,0 +1,408 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PaketWizard: paketering för SCCM och Intune"
+        Width="1180" Height="780" MinWidth="980" MinHeight="660"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI" FontSize="13" Background="#F5F6F8">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Accent" Color="#0F5BA7"/>
+        <SolidColorBrush x:Key="Muted" Color="#5B6472"/>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="Margin" Value="0,2,0,10"/>
+            <Setter Property="BorderBrush" Value="#C5CBD3"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="Margin" Value="0,2,0,10"/>
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#1F2937"/>
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,-6,0,10"/>
+        </Style>
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style x:Key="PageLead" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,0,0,18"/>
+        </Style>
+        <Style x:Key="StepText" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,6"/>
+            <Setter Property="Foreground" Value="#CBD5E1"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="16,6"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+            <Setter Property="MinWidth" Value="90"/>
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource Accent}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#E2E6EB"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="300"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Stegöversikt -->
+        <Border Grid.Column="0" Grid.RowSpan="2" Background="#14213D" Padding="20,24">
+            <StackPanel>
+                <TextBlock Text="PaketWizard" Foreground="White" FontSize="20" FontWeight="Bold"/>
+                <TextBlock x:Name="TxtVersionInfo" Text="" Foreground="#94A3B8" FontSize="11" Margin="0,0,0,24"/>
+                <TextBlock x:Name="Step0" Text="1. Start och inloggning" Style="{StaticResource StepText}"/>
+                <TextBlock x:Name="Step1" Text="2. Installationsfil" Style="{StaticResource StepText}"/>
+                <TextBlock x:Name="Step2" Text="3. Appinformation" Style="{StaticResource StepText}"/>
+                <TextBlock x:Name="Step3" Text="4. Installation" Style="{StaticResource StepText}"/>
+                <TextBlock x:Name="Step4" Text="5. Detektering" Style="{StaticResource StepText}"/>
+                <TextBlock x:Name="Step5" Text="6. Målgrupp" Style="{StaticResource StepText}"/>
+                <TextBlock x:Name="Step6" Text="7. Granska och skapa" Style="{StaticResource StepText}"/>
+                <TextBlock x:Name="Step7" Text="8. Klart" Style="{StaticResource StepText}"/>
+                <Border Margin="0,30,0,0" Padding="10" Background="#1E2D4F" CornerRadius="6">
+                    <StackPanel>
+                        <TextBlock Text="Inloggad som" Foreground="#94A3B8" FontSize="11"/>
+                        <TextBlock x:Name="TxtSideIdentity" Text="-" Foreground="White" TextWrapping="Wrap" FontSize="12"/>
+                        <TextBlock Text="Revisionslogg" Foreground="#94A3B8" FontSize="11" Margin="0,8,0,0"/>
+                        <TextBlock x:Name="TxtSideAudit" Text="-" Foreground="White" TextWrapping="Wrap" FontSize="11"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Sidor -->
+        <ScrollViewer Grid.Column="1" Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="28,24,28,8">
+            <TabControl x:Name="Pages" BorderThickness="0" Background="Transparent" Padding="0">
+                <TabControl.ItemContainerStyle>
+                    <Style TargetType="TabItem">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                    </Style>
+                </TabControl.ItemContainerStyle>
+
+                <!-- 0: Start -->
+                <TabItem>
+                    <StackPanel>
+                        <TextBlock Text="Välkommen" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Style="{StaticResource PageLead}" Text="Guiden hjälper dig att lägga upp en app för utskick till organisationens Windows 11-datorer. Du svarar på några frågor i taget och verktyget fyller i så mycket som möjligt åt dig. Allt du gör loggas med ditt namn, enligt organisationens krav på spårbarhet."/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Label Content="Var ska appen skickas ut från?"/>
+                                <RadioButton x:Name="RbSccm" GroupName="Platform" Margin="0,10,0,4" IsChecked="True">
+                                    <TextBlock><Run FontWeight="SemiBold" Text="Configuration Manager (SCCM)"/><Run Text=" för datorer som hanteras on-premises eller i co-management."/></TextBlock>
+                                </RadioButton>
+                                <RadioButton x:Name="RbIntune" GroupName="Platform" Margin="0,4,0,4">
+                                    <TextBlock><Run FontWeight="SemiBold" Text="Microsoft Intune (Win32-app)"/><Run Text=" för molnhanterade datorer."/></TextBlock>
+                                </RadioButton>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Label Content="Logga in"/>
+                                <TextBlock x:Name="TxtConnectHelp" Style="{StaticResource PageLead}" Margin="0,4,0,10" Text=""/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="BtnConnect" Content="Anslut" Style="{StaticResource PrimaryButton}" Margin="0"/>
+                                    <TextBlock x:Name="TxtConnectStatus" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtRoles" Style="{StaticResource Hint}" Margin="0,10,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <CheckBox x:Name="ChkDryRun" Content="Testkörning: visa och logga vad som skulle göras, men skapa ingenting"/>
+                    </StackPanel>
+                </TabItem>
+
+                <!-- 1: Källa -->
+                <TabItem>
+                    <StackPanel>
+                        <TextBlock Text="Välj installationsfilen" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Style="{StaticResource PageLead}" Text="Peka ut filen som installerar appen, oftast en .msi eller .exe från leverantören. Hela mappen som filen ligger i kommer med i paketet, så lägg varje app i en egen mapp."/>
+                        <Label Content="Installationsfil"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtSourcePath" Grid.Column="0"/>
+                            <Button x:Name="BtnBrowse" Grid.Column="1" Content="Bläddra..." Margin="6,2,0,10" VerticalAlignment="Top"/>
+                        </Grid>
+                        <Border x:Name="CardAnalysis" Style="{StaticResource Card}" Visibility="Collapsed">
+                            <StackPanel>
+                                <Label Content="Det här hittade verktyget"/>
+                                <TextBlock x:Name="TxtAnalysis" TextWrapping="Wrap" Margin="0,8,0,0" FontFamily="Consolas" FontSize="12"/>
+                                <TextBlock x:Name="TxtWarnings" TextWrapping="Wrap" Foreground="#B45309" Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="CardSccmType" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Label Content="Typ av SCCM-objekt"/>
+                                <RadioButton x:Name="RbApplication" GroupName="SccmType" IsChecked="True" Margin="0,8,0,4">
+                                    <TextBlock><Run FontWeight="SemiBold" Text="Application"/><Run Text=" (rekommenderas). Kontrollerar om appen redan finns, stöder avinstallation och syns i Software Center."/></TextBlock>
+                                </RadioButton>
+                                <RadioButton x:Name="RbPackage" GroupName="SccmType" Margin="0,4,0,0">
+                                    <TextBlock><Run FontWeight="SemiBold" Text="Package/Program"/><Run Text=" (äldre). Kör ett kommando en gång. Används främst för skript och i task sequences."/></TextBlock>
+                                </RadioButton>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </TabItem>
+
+                <!-- 2: Info -->
+                <TabItem>
+                    <StackPanel>
+                        <TextBlock Text="Appinformation" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Style="{StaticResource PageLead}" Text="Uppgifterna visas för användarna i Software Center eller Företagsportalen. Fält som verktyget kunde läsa ur filen är redan ifyllda. Kontrollera dem."/>
+                        <Label Content="Namn *"/>
+                        <TextBox x:Name="TxtName"/>
+                        <TextBlock Style="{StaticResource Hint}" Text="Använd leverantörens namn på appen, t.ex. &quot;7-Zip&quot; eller &quot;Adobe Acrobat Reader&quot;."/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="200"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0"><Label Content="Tillverkare *"/><TextBox x:Name="TxtPublisher"/></StackPanel>
+                            <StackPanel Grid.Column="2"><Label Content="Version *"/><TextBox x:Name="TxtVersion"/></StackPanel>
+                        </Grid>
+                        <Label Content="Beskrivning"/>
+                        <TextBox x:Name="TxtDescription" Height="60" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <Label Content="Ansvarig / systemägare"/>
+                                <TextBox x:Name="TxtOwner"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <Label x:Name="LblChange" Content="Ärende-/ändringsnummer *"/>
+                                <TextBox x:Name="TxtChange"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}" Text="Ärendenumret kopplar utskicket till beställningen eller ändringen i ärendesystemet och loggas."/>
+                        <Label Content="Ikon (valfri, PNG eller JPG)"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtIcon" Grid.Column="0"/>
+                            <Button x:Name="BtnIcon" Grid.Column="1" Content="Bläddra..." Margin="6,2,0,10" VerticalAlignment="Top"/>
+                        </Grid>
+                    </StackPanel>
+                </TabItem>
+
+                <!-- 3: Installation -->
+                <TabItem>
+                    <StackPanel>
+                        <TextBlock Text="Hur installeras appen?" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Style="{StaticResource PageLead}" Text="Utskick sker utan att användaren ser något, så installationen måste vara &quot;tyst&quot;. Verktyget har föreslagit kommandon utifrån filtypen."/>
+                        <Border x:Name="CardCmdNote" Style="{StaticResource Card}" Background="#EFF6FF" BorderBrush="#BFDBFE">
+                            <TextBlock x:Name="TxtCmdNote" TextWrapping="Wrap"/>
+                        </Border>
+                        <Label Content="Installationskommando *"/>
+                        <TextBox x:Name="TxtInstallCmd" FontFamily="Consolas"/>
+                        <Label Content="Avinstallationskommando *"/>
+                        <TextBox x:Name="TxtUninstallCmd" FontFamily="Consolas"/>
+                        <Button x:Name="BtnResetCmd" Content="Återställ förslag" HorizontalAlignment="Left" Margin="0,0,0,14"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="140"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <Label Content="Installera för"/>
+                                <ComboBox x:Name="CmbContext">
+                                    <ComboBoxItem Tag="System" Content="Datorn (alla användare)" IsSelected="True"/>
+                                    <ComboBoxItem Tag="User" Content="Inloggad användare"/>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <Label Content="Omstart efter installation"/>
+                                <ComboBox x:Name="CmbRestart">
+                                    <ComboBoxItem Tag="BasedOnReturnCode" Content="Utifrån returkod (rekommenderas)" IsSelected="True"/>
+                                    <ComboBoxItem Tag="Suppress" Content="Ingen omstart"/>
+                                    <ComboBoxItem Tag="App" Content="Appen sköter omstart själv"/>
+                                    <ComboBoxItem Tag="Force" Content="Tvinga omstart"/>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <Label Content="Max körtid (min)"/>
+                                <TextBox x:Name="TxtMaxRuntime" Text="60"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </TabItem>
+
+                <!-- 4: Detektering -->
+                <TabItem>
+                    <StackPanel>
+                        <TextBlock Text="Hur vet vi att appen är installerad?" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Style="{StaticResource PageLead}" Text="Efter installationen kontrollerar datorn att appen verkligen finns. Utan en korrekt kontroll rapporteras installationen som misslyckad, eller så installeras appen om och om igen."/>
+                        <Label Content="Kontrollmetod"/>
+                        <ComboBox x:Name="CmbDetection">
+                            <ComboBoxItem Tag="MsiProductCode" Content="MSI-produktkod (bäst för MSI-filer)"/>
+                            <ComboBoxItem Tag="File" Content="En fil finns (och har minst en viss version)"/>
+                            <ComboBoxItem Tag="Registry" Content="Ett registervärde finns"/>
+                            <ComboBoxItem Tag="Script" Content="Eget PowerShell-skript (avancerat)"/>
+                        </ComboBox>
+
+                        <StackPanel x:Name="PanelMsi">
+                            <Label Content="Produktkod"/>
+                            <TextBox x:Name="TxtProductCode" FontFamily="Consolas"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="Lästes automatiskt ur MSI-filen. Formatet är {XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}."/>
+                        </StackPanel>
+                        <StackPanel x:Name="PanelFile" Visibility="Collapsed">
+                            <Label Content="Mapp"/>
+                            <TextBox x:Name="TxtFilePath" FontFamily="Consolas"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="T.ex. %ProgramFiles%\7-Zip. Installera appen på en testdator och titta var den hamnar."/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="180"/></Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0"><Label Content="Filnamn"/><TextBox x:Name="TxtFileName" FontFamily="Consolas"/></StackPanel>
+                                <StackPanel Grid.Column="2"><Label Content="Minsta version (valfri)"/><TextBox x:Name="TxtFileVersion"/></StackPanel>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel x:Name="PanelRegistry" Visibility="Collapsed">
+                            <Label Content="Registernyckel"/>
+                            <TextBox x:Name="TxtRegKey" FontFamily="Consolas"/>
+                            <TextBlock Style="{StaticResource Hint}" Text="Oftast HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\&lt;nyckel&gt;."/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="160"/></Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0"><Label Content="Värdenamn"/><TextBox x:Name="TxtRegValueName" Text="DisplayVersion"/></StackPanel>
+                                <StackPanel Grid.Column="2"><Label Content="Exakt värde (valfritt)"/><TextBox x:Name="TxtRegValueData"/></StackPanel>
+                                <StackPanel Grid.Column="4"><Label Content="Minsta version"/><TextBox x:Name="TxtRegVersion"/></StackPanel>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel x:Name="PanelScript" Visibility="Collapsed">
+                            <Label Content="Detekteringsskript (.ps1)"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBox x:Name="TxtScriptPath" Grid.Column="0"/>
+                                <Button x:Name="BtnScript" Grid.Column="1" Content="Bläddra..." Margin="6,2,0,10" VerticalAlignment="Top"/>
+                            </Grid>
+                            <TextBlock Style="{StaticResource Hint}" Text="Skriptet ska skriva ut något (Write-Output) och avsluta med kod 0 när appen är installerad, och inte skriva ut något alls när den saknas."/>
+                        </StackPanel>
+                        <CheckBox x:Name="Chk64Bit" Content="64-bitarsapp (avmarkera bara för 32-bitarsappar)" IsChecked="True" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </TabItem>
+
+                <!-- 5: Målgrupp -->
+                <TabItem>
+                    <StackPanel>
+                        <TextBlock Text="Vem ska få appen?" Style="{StaticResource PageTitle}"/>
+                        <TextBlock x:Name="TxtTargetLead" Style="{StaticResource PageLead}" Text=""/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtTargetSearch" Grid.Column="0"/>
+                            <Button x:Name="BtnTargetSearch" Grid.Column="1" Content="Sök" Margin="6,2,0,10" VerticalAlignment="Top"/>
+                        </Grid>
+                        <ListView x:Name="LstTargets" Height="200" Margin="0,0,0,10">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Namn" Width="340" DisplayMemberBinding="{Binding Name}"/>
+                                    <GridViewColumn Header="Information" Width="260" DisplayMemberBinding="{Binding Info}"/>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                        <TextBlock x:Name="TxtSelectedTarget" FontWeight="SemiBold" Margin="0,0,0,14" Text="Ingen målgrupp vald"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Label Content="Typ av utskick"/>
+                                <RadioButton x:Name="RbAvailable" GroupName="Intent" IsChecked="True" Margin="0,8,0,4">
+                                    <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Tillgänglig"/><Run Text=" (användaren väljer själv att installera i Software Center eller Företagsportalen)"/></TextBlock>
+                                </RadioButton>
+                                <RadioButton x:Name="RbRequired" GroupName="Intent" Margin="0,4,0,10">
+                                    <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Obligatorisk"/><Run Text=" (installeras automatiskt senast vid deadline)"/></TextBlock>
+                                </RadioButton>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <Label Content="Tillgänglig från"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <DatePicker x:Name="DpAvailable" Width="140" Margin="0,2,6,10"/>
+                                            <TextBox x:Name="TxtAvailableTime" Width="70" Text="08:00"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" x:Name="PanelDeadline" IsEnabled="False">
+                                        <Label Content="Deadline"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <DatePicker x:Name="DpDeadline" Width="140" Margin="0,2,6,10"/>
+                                            <TextBox x:Name="TxtDeadlineTime" Width="70" Text="12:00"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,0" Text="Tiderna anges i datorns lokala tid. Tips: skicka först ut till en liten pilotgrupp och vänta ett par dagar innan du skickar ut brett."/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </TabItem>
+
+                <!-- 6: Sammanfattning -->
+                <TabItem>
+                    <StackPanel>
+                        <TextBlock Text="Granska och skapa" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Style="{StaticResource PageLead}" Text="Kontrollera uppgifterna nedan. När du klickar på Skapa utförs ändringarna med ditt konto och loggas."/>
+                        <Border Style="{StaticResource Card}">
+                            <TextBlock x:Name="TxtSummary" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12"/>
+                        </Border>
+                        <CheckBox x:Name="ChkTested" Margin="0,0,0,12">
+                            <TextBlock TextWrapping="Wrap" Text="Jag har testat installation, avinstallation och detektering på en testdator med Windows 11."/>
+                        </CheckBox>
+                        <ProgressBar x:Name="PbProgress" Height="16" Minimum="0" Maximum="100" Margin="0,4,0,6"/>
+                        <TextBlock x:Name="TxtProgress" Margin="0,0,0,8"/>
+                        <TextBox x:Name="TxtLog" Height="150" IsReadOnly="True" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                    </StackPanel>
+                </TabItem>
+
+                <!-- 7: Klart -->
+                <TabItem>
+                    <StackPanel>
+                        <TextBlock x:Name="TxtResultTitle" Text="Klart!" Style="{StaticResource PageTitle}"/>
+                        <Border Style="{StaticResource Card}">
+                            <TextBlock x:Name="TxtResult" TextWrapping="Wrap" FontSize="13"/>
+                        </Border>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="BtnNew" Content="Lägg upp en till app" Style="{StaticResource PrimaryButton}" Margin="0"/>
+                            <Button x:Name="BtnOpenLog" Content="Öppna loggmappen"/>
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
+        </ScrollViewer>
+
+        <!-- Hjälp -->
+        <Border Grid.Column="2" Grid.Row="0" Background="White" BorderBrush="#E2E6EB" BorderThickness="1,0,0,0" Padding="20,24">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="HJÄLP" Foreground="{StaticResource Accent}" FontWeight="Bold" FontSize="11"/>
+                    <TextBlock x:Name="TxtHelpTitle" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,10" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="TxtHelp" TextWrapping="Wrap" LineHeight="20" Foreground="#374151"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Navigering -->
+        <Border Grid.Column="1" Grid.ColumnSpan="2" Grid.Row="1" Background="White" BorderBrush="#E2E6EB" BorderThickness="0,1,0,0" Padding="28,12">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBlock x:Name="TxtErrors" Grid.Column="0" Foreground="#B91C1C" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button x:Name="BtnClose" Content="Stäng"/>
+                    <Button x:Name="BtnBack" Content="&lt; Tillbaka"/>
+                    <Button x:Name="BtnNext" Content="Nästa &gt;" Style="{StaticResource PrimaryButton}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

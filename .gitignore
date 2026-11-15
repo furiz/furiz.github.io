@@ -6,3 +6,6 @@ lampavagg.zip
 .claude/settings.local.json
 .env
 .env.*
+
+# PaketWizard: lokal konfiguration (miljöspecifik)
+paketeringsverktyg/config/settings.json
